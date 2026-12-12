@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -79,8 +80,10 @@ class QuanLySinhVienController extends Controller
     {
         $this->ensureManager();
         $data = $request->validated();
+        $temporaryPassword = Str::random(16);
+        $student = null;
 
-        DB::transaction(function () use (&$data): void {
+        DB::transaction(function () use (&$data, &$student, $temporaryPassword): void {
             $room = null;
             if (filled($data['phong_id'] ?? null)) {
                 $room = Phong::query()->lockForUpdate()->findOrFail((int) $data['phong_id']);
@@ -89,14 +92,29 @@ class QuanLySinhVienController extends Controller
 
             $data['phong_id'] = $room?->id;
             $data['ma_phong'] = $room?->ma_phong;
-            SinhVien::query()->create($data);
+            $student = SinhVien::query()->create($data);
+
+            $account = $student->taiKhoan()->make([
+                'ten_dang_nhap' => $student->ma_sinh_vien,
+                'mat_khau' => $temporaryPassword,
+            ]);
+            $account->forceFill([
+                'vai_tro' => 2,
+                'trang_thai' => 1,
+            ]);
+            $student->taiKhoan()->save($account);
 
             if ($room) {
                 $this->syncRoomOccupancy($room);
             }
         });
 
-        return redirect()->route('quanly.students.index')->with('status', 'Đã thêm hồ sơ sinh viên.');
+        return redirect()->route('quanly.students.index')
+            ->with('status', 'Đã thêm hồ sơ và tạo tài khoản đăng nhập cho sinh viên.')
+            ->with('student_account_credentials', [
+                'ten_dang_nhap' => $student->ma_sinh_vien,
+                'mat_khau' => $temporaryPassword,
+            ]);
     }
 
     public function show(SinhVien $sinh_vien): View

@@ -19,6 +19,9 @@
 
         <form method="POST" action="{{ route('quanly.students.store') }}" class="card form-card st-form-card">
             @csrf
+            <div class="st-form-notice">
+                Tài khoản đăng nhập được tạo tự động cùng hồ sơ. Tên đăng nhập là mã sinh viên; mật khẩu tạm ngẫu nhiên sẽ chỉ hiển thị một lần sau khi lưu để bạn gửi riêng cho sinh viên.
+            </div>
             @include('quanly.students.fields', ['sinhVien' => null, 'submitLabel' => 'Thêm sinh viên'])
         </form>
     </section>

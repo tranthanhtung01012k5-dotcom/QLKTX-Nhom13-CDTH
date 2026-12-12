@@ -32,8 +32,19 @@ class SinhVienRequest extends FormRequest
         $routeStudent = $this->route('sinh_vien');
         $studentId = $routeStudent instanceof SinhVien ? $routeStudent->getKey() : $routeStudent;
 
+        $studentCodeRules = [
+            'required',
+            'string',
+            'max:50',
+            Rule::unique('sinh_vien', 'ma_sinh_vien')->ignore($studentId),
+        ];
+
+        if ($this->isMethod('POST')) {
+            $studentCodeRules[] = Rule::unique('tai_khoan', 'ten_dang_nhap');
+        }
+
         return [
-            'ma_sinh_vien' => ['required', 'string', 'max:50', Rule::unique('sinh_vien', 'ma_sinh_vien')->ignore($studentId)],
+            'ma_sinh_vien' => $studentCodeRules,
             'ho_va_ten' => ['required', 'string', 'max:120'],
             'lop' => ['nullable', 'string', 'max:50'],
             'ngay_sinh' => ['nullable', 'date', 'before_or_equal:today'],
