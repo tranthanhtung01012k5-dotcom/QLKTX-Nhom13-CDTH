@@ -2,12 +2,20 @@
 
 namespace App\Models;
 
+use Database\Factories\QuanLyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class QuanLy extends Model
 {
-    /** @use HasFactory<\Database\Factories\QuanLyFactory> */
+    /** @use HasFactory<QuanLyFactory> */
     use HasFactory;
-    protected $table = 'quan_ly'; // Tên bảng trong cơ sở dữ liệu
+
+    protected $table = 'quan_ly';
+
+    protected $fillable = [
+        'ho_ten',
+        'email',
+        'so_dien_thoai',
+    ];
 }
