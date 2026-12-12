@@ -8,7 +8,7 @@ use App\Http\Controllers\QuanLy\DotDangKyController;
 use App\Http\Controllers\QuanLy\HoaDonController;
 use App\Http\Controllers\QuanLy\PhongController;
 use App\Http\Controllers\QuanLy\QuanLyController;
-use App\Http\Controllers\QuanLy\QuanLySinhVienController as QuanLySinhVienController;
+use App\Http\Controllers\QuanLy\QuanLySinhVienController;
 use App\Http\Controllers\QuanLy\SuCoController;
 use App\Http\Controllers\QuanLy\TaiKhoanController;
 use App\Http\Controllers\QuanLy\TangController;
@@ -30,7 +30,7 @@ Route::get('/', function () {
 
     $user = Auth::guard('tai_khoan')->user();
 
-    if (!$user) {
+    if (! $user) {
         return redirect()->route('login');
     }
 
@@ -129,8 +129,13 @@ Route::middleware(['auth:tai_khoan', 'tai_khoan.active'])
             ->names('students')->parameters(['sinh-vien' => 'sinh_vien']);
         Route::resource('dot-dang-ky', DotDangKyController::class)
             ->names('registration-periods')->parameters(['dot-dang-ky' => 'dot_dang_ky']);
-        Route::resource('don-dang-ky', DonDangKyController::class)
-            ->names('registrations')->parameters(['don-dang-ky' => 'don_dang_ky']);
+        Route::get('/don-dang-ky', [DonDangKyController::class, 'index'])->name('registrations.index');
+        Route::get('/don-dang-ky/{don_dang_ky}', [DonDangKyController::class, 'show'])
+            ->whereNumber('don_dang_ky')->name('registrations.show');
+        Route::post('/don-dang-ky/{don_dang_ky}/phe-duyet', [DonDangKyController::class, 'approve'])
+            ->whereNumber('don_dang_ky')->name('registrations.approve');
+        Route::post('/don-dang-ky/{don_dang_ky}/tu-choi', [DonDangKyController::class, 'reject'])
+            ->whereNumber('don_dang_ky')->name('registrations.reject');
         Route::resource('dien-nuoc', DienNuocController::class)
             ->names('meters')->parameters(['dien-nuoc' => 'dien_nuoc']);
         Route::resource('hoa-don', HoaDonController::class)
@@ -141,6 +146,11 @@ Route::middleware(['auth:tai_khoan', 'tai_khoan.active'])
             ->names('violations')->parameters(['vi-pham-ki-luat' => 'vi_pham_ki_luat']);
         Route::resource('thong-bao', ThongBaoController::class)
             ->names('notices')->parameters(['thong-bao' => 'thong_bao']);
+        Route::controller(TaiKhoanController::class)->prefix('ho-so')->name('profile.')->group(function () {
+            Route::get('/', 'profile')->name('index');
+            Route::put('/', 'updateProfile')->name('update');
+            Route::put('/mat-khau', 'updatePassword')->middleware('throttle:sv-matkhau')->name('password');
+        });
         Route::resource('tai-khoan', TaiKhoanController::class)
             ->names('accounts')->parameters(['tai-khoan' => 'tai_khoan']);
     });
