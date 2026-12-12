@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -25,6 +26,11 @@ class TaiKhoan extends Authenticatable
         'mat_khau',
         'remember_token',
     ];
+
+    public function quanLy(): BelongsTo
+    {
+        return $this->belongsTo(QuanLy::class, 'nguoi_dung_id', 'id');
+    }
 
     public function getAuthPassword(): string
     {
