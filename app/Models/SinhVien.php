@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SinhVien extends Model
 {
@@ -23,8 +25,51 @@ class SinhVien extends Model
         'phong_id',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'ngay_sinh' => 'date',
+        ];
+    }
+
     public function phong(): BelongsTo
     {
         return $this->belongsTo(Phong::class, 'phong_id', 'id');
+    }
+
+    /** Tài khoản đăng nhập của sinh viên (vai_tro = 2, nguoi_dung_id = sinh_vien.id). */
+    public function taiKhoan(): HasOne
+    {
+        return $this->hasOne(TaiKhoan::class, 'nguoi_dung_id', 'id')->where('vai_tro', 2);
+    }
+
+    public function hopDongs(): HasMany
+    {
+        return $this->hasMany(HopDong::class, 'sinh_vien_id', 'id');
+    }
+
+    public function donDangKys(): HasMany
+    {
+        return $this->hasMany(DonDangKy::class, 'sinh_vien_id', 'id');
+    }
+
+    public function yeuCauRois(): HasMany
+    {
+        return $this->hasMany(YeuCauRoiKtx::class, 'sinh_vien_id', 'id');
+    }
+
+    public function hoaDons(): HasMany
+    {
+        return $this->hasMany(HoaDon::class, 'sinh_vien_id', 'id');
+    }
+
+    public function suCos(): HasMany
+    {
+        return $this->hasMany(SuCo::class, 'sinh_vien_id', 'id');
+    }
+
+    public function kyLuats(): HasMany
+    {
+        return $this->hasMany(ViPhamKiLuat::class, 'sinh_vien_id', 'id');
     }
 }

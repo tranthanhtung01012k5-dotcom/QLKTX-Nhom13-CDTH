@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\SuCoFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class SuCo extends Model
 {
+    /** @use HasFactory<SuCoFactory> */
     /** @use HasFactory<\Database\Factories\SuCoFactory> */
     use HasFactory;
 
@@ -58,6 +60,7 @@ class SuCo extends Model
     protected function casts(): array
     {
         return [
+            'ngay_bao_cao' => 'datetime',
             'ngay_bao_cao'    => 'datetime',
             'ngay_hoan_thanh' => 'datetime',
         ];
@@ -142,6 +145,11 @@ class SuCo extends Model
         return match ($key) {
             'hoan_thanh' => $query->whereNotNull('ngay_hoan_thanh'),
             'dang_xu_ly' => $query->whereNull('ngay_hoan_thanh')
+                ->where(fn ($q) => $q->whereNotNull('quan_ly_id')
+                    ->orWhere(fn ($q2) => $q2->whereNotNull('ghi_chu_xu_ly')->where('ghi_chu_xu_ly', '<>', ''))),
+            'cho' => $query->whereNull('ngay_hoan_thanh')
+                ->whereNull('quan_ly_id')
+                ->where(fn ($q) => $q->whereNull('ghi_chu_xu_ly')->orWhere('ghi_chu_xu_ly', '')),
                 ->where(fn($q) => $q->whereNotNull('quan_ly_id')
                     ->orWhere(fn($q2) => $q2->whereNotNull('ghi_chu_xu_ly')->where('ghi_chu_xu_ly', '<>', ''))),
             'cho' => $query->whereNull('ngay_hoan_thanh')

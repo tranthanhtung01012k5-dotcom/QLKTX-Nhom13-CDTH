@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\ViPhamKiLuatFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Bảng ky_luat (vi phạm & xử lý kỷ luật). */
 class ViPhamKiLuat extends Model
 {
-    /** @use HasFactory<\Database\Factories\ViPhamKiLuatFactory> */
+    /** @use HasFactory<ViPhamKiLuatFactory> */
     use HasFactory;
 
     public const LOAI_VI_PHAM = [
@@ -54,6 +55,7 @@ class ViPhamKiLuat extends Model
     {
         return [
             'ngay_vi_pham' => 'date',
+            'muc_phat' => 'float',
             'muc_phat'     => 'float',
         ];
     }
