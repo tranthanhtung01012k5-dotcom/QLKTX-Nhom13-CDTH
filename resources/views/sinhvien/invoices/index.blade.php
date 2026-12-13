@@ -103,3 +103,14 @@
     @endif
 </section>
 @endsection
+    @yield('page-actions')
+</header>
+
+{-- Khung nội dung: bổ sung truy vấn, biểu mẫu và component Blade tại đây. --}
+<section class="student-placeholder">
+    <div>
+        <strong>Khu vực xây dựng chức năng: Hóa đơn & thanh toán</strong>
+        <span>Thêm giao diện và dữ liệu của chức năng này tại đây.</span>
+    </div>
+</section>
+@endsection
