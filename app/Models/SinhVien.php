@@ -72,4 +72,9 @@ class SinhVien extends Model
     {
         return $this->hasMany(ViPhamKiLuat::class, 'sinh_vien_id', 'id');
     }
+
+    public function yeuCauGiaHans(): HasMany
+    {
+        return $this->hasMany(YeuCauGiaHan::class, 'sinh_vien_id');
+    }
 }
