@@ -7,6 +7,10 @@
     }
 
     $trangThaiOptions = \App\Models\ThongBao::TRANG_THAI;
+    $resolvedStudent = $selectedSinhVien ?? $thongBao?->sinhVien;
+    $currentToaNhaId = (string) old('toa_nha_id', $thongBao?->toa_nha_id ?? '');
+    $currentSinhVienId = (string) old('sinh_vien_id', $thongBao?->sinh_vien_id ?? '');
+    $currentMaSinhVien = (string) old('ma_sinh_vien', $resolvedStudent?->ma_sinh_vien ?? '');
     $currentTieuDe = old('tieu_de', $thongBao?->tieu_de ?? '');
     $currentNgay = old('ngay_tao', ($thongBao?->ngay_tao ?? $thongBao?->created_at)?->format('Y-m-d') ?? now()->format('Y-m-d'));
     $currentTrangThai = old('trang_thai', $thongBao ? $thongBao->trangThaiCode() : 'An');
@@ -22,6 +26,10 @@
         color: var(--mu);
         margin-bottom: 12px;
         font-weight: 500;
+    }
+
+    .notice-field[hidden] {
+        display: none !important;
     }
 
     .notice-field .req {
@@ -54,7 +62,7 @@
 
 <label class="notice-field">
     Đối tượng <span class="req" aria-hidden="true">*</span>
-    <select name="doi_tuong_nhan" required class="@error('doi_tuong_nhan') is-invalid @enderror">
+    <select name="doi_tuong_nhan" required data-audience-select class="@error('doi_tuong_nhan') is-invalid @enderror">
         @foreach ($doiTuongOptions as $value => $label)
         <option value="{{ $value }}" @selected($currentDoiTuong === $value)>{{ $label }}</option>
         @endforeach
@@ -63,6 +71,32 @@
     <div class="form-error">{{ $message }}</div>
     @enderror
 </label>
+
+<label class="notice-field" data-building-field @if ($currentDoiTuong !== 'Theo toa nha') hidden @endif>
+    Tòa nhà <span class="req" aria-hidden="true">*</span>
+    <select name="toa_nha_id" data-building-select @if ($currentDoiTuong === 'Theo toa nha') required @endif class="@error('toa_nha_id') is-invalid @enderror">
+        <option value="">-- Chọn tòa nhà --</option>
+        @foreach ($toaNhaList as $toaNha)
+        <option value="{{ $toaNha->id }}" @selected($currentToaNhaId === (string) $toaNha->id)>
+            {{ $toaNha->ma_toa }} – {{ $toaNha->ten_toa }}
+        </option>
+        @endforeach
+    </select>
+    @error('toa_nha_id')
+    <div class="form-error">{{ $message }}</div>
+    @enderror
+</label>
+
+@include('quanly.partials.student-lookup', [
+    'fieldClass' => 'notice-field',
+    'label' => 'Sinh viên chỉ định',
+    'required' => $currentDoiTuong === 'Sinh vien chi dinh',
+    'hidden' => $currentDoiTuong !== 'Sinh vien chi dinh',
+    'wrapperAttr' => 'data-student-target-field',
+    'selectedStudent' => $resolvedStudent,
+    'studentId' => $currentSinhVienId,
+    'studentCode' => $currentMaSinhVien,
+])
 
 <label class="notice-field">
     Ngày <span class="req" aria-hidden="true">*</span>
@@ -76,6 +110,42 @@
     <div class="form-error">{{ $message }}</div>
     @enderror
 </label>
+
+@once
+@push('scripts')
+<script>
+    document.querySelectorAll('[data-audience-select]').forEach((select) => {
+        const form = select.closest('form');
+        const buildingField = form?.querySelector('[data-building-field]');
+        const buildingSelect = form?.querySelector('[data-building-select]');
+        const studentField = form?.querySelector('[data-student-target-field]');
+        const studentCodeInput = studentField?.querySelector('[data-student-code]');
+
+        const syncTargetFields = () => {
+            const isBuildingTarget = select.value === 'Theo toa nha';
+            const isStudentTarget = select.value === 'Sinh vien chi dinh';
+
+            if (buildingField) buildingField.hidden = !isBuildingTarget;
+            if (buildingSelect) {
+                buildingSelect.required = isBuildingTarget;
+                if (!isBuildingTarget) buildingSelect.value = '';
+            }
+
+            if (studentField) studentField.hidden = !isStudentTarget;
+            if (studentCodeInput) {
+                studentCodeInput.required = isStudentTarget;
+            }
+            if (!isStudentTarget && studentField) {
+                window.KTXStudentLookup?.clear(studentField);
+            }
+        };
+
+        select.addEventListener('change', syncTargetFields);
+        syncTargetFields();
+    });
+</script>
+@endpush
+@endonce
 
 <label class="notice-field">
     Trạng thái <span class="req" aria-hidden="true">*</span>

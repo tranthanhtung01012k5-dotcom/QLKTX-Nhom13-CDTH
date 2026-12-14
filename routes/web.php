@@ -125,6 +125,8 @@ Route::middleware(['auth:tai_khoan', 'tai_khoan.active'])
             ->names('floors')->parameters(['tang' => 'tang']);
         Route::resource('phong', PhongController::class)
             ->names('rooms')->parameters(['phong' => 'phong']);
+        Route::get('/sinh-vien/tra-cuu', [QuanLySinhVienController::class, 'lookup'])
+            ->name('students.lookup');
         Route::resource('sinh-vien', QuanLySinhVienController::class)
             ->names('students')->parameters(['sinh-vien' => 'sinh_vien']);
         Route::resource('dot-dang-ky', DotDangKyController::class)
