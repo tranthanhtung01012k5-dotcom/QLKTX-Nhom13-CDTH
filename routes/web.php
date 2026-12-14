@@ -118,6 +118,7 @@ Route::middleware(['auth:tai_khoan', 'tai_khoan.active'])
             ->whereNumber('id')
             ->name('files.show');
         Route::get('/bao-cao', [BaoCaoController::class, 'index'])->name('reports.index');
+        Route::get('/bao-cao/xuat-csv', [BaoCaoController::class, 'exportCsv'])->name('reports.export');
 
         Route::resource('toa', ToaController::class)
             ->names('buildings')->parameters(['toa' => 'toa']);
