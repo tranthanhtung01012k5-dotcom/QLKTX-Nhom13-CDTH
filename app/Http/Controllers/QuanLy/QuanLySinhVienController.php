@@ -7,11 +7,12 @@ use App\Http\Requests\QuanLy\SinhVienRequest;
 use App\Models\Phong;
 use App\Models\SinhVien;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Str;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -201,6 +202,74 @@ class QuanLySinhVienController extends Controller
         return redirect()->route('quanly.students.index')->with('status', 'Đã xóa hồ sơ sinh viên.');
     }
 
+    public function lookup(Request $request): JsonResponse
+    {
+        $this->ensureManager();
+
+        $rawQuery = $request->query('ma_sinh_vien', $request->query('q', ''));
+        $query = is_string($rawQuery) ? trim($rawQuery) : '';
+
+        if ($query === '') {
+            $suggestions = $request->boolean('suggest')
+                ? SinhVien::query()
+                    ->with('phong.tang.toaNha')
+                    ->orderBy('ho_va_ten')
+                    ->orderBy('ma_sinh_vien')
+                    ->limit(8)
+                    ->get()
+                    ->map(fn (SinhVien $student): array => $this->formatLookupStudent($student))
+                    ->values()
+                : collect();
+
+            return response()->json([
+                'student' => null,
+                'ambiguous' => false,
+                'suggestions' => $suggestions,
+            ]);
+        }
+
+        $lower = Str::lower($query);
+        $exactStudent = SinhVien::query()
+            ->with('phong.tang.toaNha')
+            ->whereRaw('LOWER(ma_sinh_vien) = ?', [$lower])
+            ->first();
+
+        $ambiguous = false;
+        if (! $exactStudent) {
+            $exactByName = SinhVien::query()
+                ->with('phong.tang.toaNha')
+                ->whereRaw('LOWER(ho_va_ten) = ?', [$lower])
+                ->limit(2)
+                ->get();
+
+            if ($exactByName->count() === 1) {
+                $exactStudent = $exactByName->first();
+            } elseif ($exactByName->count() > 1) {
+                $ambiguous = true;
+            }
+        }
+
+        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $query).'%';
+        $suggestions = SinhVien::query()
+            ->with('phong.tang.toaNha')
+            ->where(function (Builder $builder) use ($like): void {
+                $builder->where('ma_sinh_vien', 'like', $like)
+                    ->orWhere('ho_va_ten', 'like', $like);
+            })
+            ->orderBy('ho_va_ten')
+            ->orderBy('ma_sinh_vien')
+            ->limit(10)
+            ->get()
+            ->map(fn (SinhVien $student): array => $this->formatLookupStudent($student))
+            ->values();
+
+        return response()->json([
+            'student' => $exactStudent ? $this->formatLookupStudent($exactStudent) : null,
+            'ambiguous' => $ambiguous,
+            'suggestions' => $suggestions,
+        ]);
+    }
+
     private function formData(?SinhVien $sinhVien): array
     {
         return [
@@ -238,5 +307,27 @@ class QuanLySinhVienController extends Controller
             'so_nguoi_hien_tai' => $occupants,
             'trang_thai' => $status,
         ]);
+    }
+
+    /**
+     * @return array<string, int|string|null>
+     */
+    private function formatLookupStudent(SinhVien $student): array
+    {
+        $roomLabel = $student->phong
+            ? trim(($student->phong->ma_phong ?? '').($student->phong->ten_phong ? ' – '.$student->phong->ten_phong : ''), ' –')
+            : null;
+
+        return [
+            'id' => $student->id,
+            'ma_sinh_vien' => $student->ma_sinh_vien,
+            'ho_va_ten' => $student->ho_va_ten,
+            'lop' => $student->lop,
+            'khoa_hoc' => $student->khoa_hoc,
+            'so_dien_thoai' => $student->so_dien_thoai,
+            'email' => $student->email,
+            'phong' => $roomLabel ?: null,
+            'toa_nha' => $student->phong?->tang?->toaNha?->ten_toa,
+        ];
     }
 }

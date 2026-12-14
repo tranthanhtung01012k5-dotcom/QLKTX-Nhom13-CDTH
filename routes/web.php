@@ -125,6 +125,8 @@ Route::middleware(['auth:tai_khoan', 'tai_khoan.active'])
             ->names('floors')->parameters(['tang' => 'tang']);
         Route::resource('phong', PhongController::class)
             ->names('rooms')->parameters(['phong' => 'phong']);
+        Route::get('/sinh-vien/tra-cuu', [QuanLySinhVienController::class, 'lookup'])
+            ->name('students.lookup');
         Route::resource('sinh-vien', QuanLySinhVienController::class)
             ->names('students')->parameters(['sinh-vien' => 'sinh_vien']);
         Route::resource('dot-dang-ky', DotDangKyController::class)
@@ -140,10 +142,20 @@ Route::middleware(['auth:tai_khoan', 'tai_khoan.active'])
             ->names('meters')->parameters(['dien-nuoc' => 'dien_nuoc']);
         Route::resource('hoa-don', HoaDonController::class)
             ->names('invoices')->parameters(['hoa-don' => 'hoa_don']);
+        Route::patch('su-co/{su_co}/trang-thai', [SuCoController::class, 'updateStatus'])
+            ->name('incidents.status');
+        Route::get('su-co/{su_co}/anh', [SuCoController::class, 'attachment'])
+            ->name('incidents.attachment');
         Route::resource('su-co', SuCoController::class)
             ->names('incidents')->parameters(['su-co' => 'su_co']);
+        Route::patch('vi-pham-ki-luat/{vi_pham_ki_luat}/trang-thai', [ViPhamKiLuatController::class, 'updateStatus'])
+            ->name('violations.status');
         Route::resource('vi-pham-ki-luat', ViPhamKiLuatController::class)
             ->names('violations')->parameters(['vi-pham-ki-luat' => 'vi_pham_ki_luat']);
+        Route::patch('thong-bao/{thong_bao}/trang-thai', [ThongBaoController::class, 'updateStatus'])
+            ->name('notices.status');
+        Route::patch('thong-bao/{thong_bao}/gui', [ThongBaoController::class, 'send'])
+            ->name('notices.send');
         Route::resource('thong-bao', ThongBaoController::class)
             ->names('notices')->parameters(['thong-bao' => 'thong_bao']);
         Route::controller(TaiKhoanController::class)->prefix('ho-so')->name('profile.')->group(function () {
