@@ -65,6 +65,10 @@
         'icon' => '
         <path d="M12 3v18M7 21h10M5 7h14" />
         <path d="m5 7-3 7a3 3 0 0 0 6 0L5 7ZM19 7l-3 7a3 3 0 0 0 6 0l-3-7Z" />'],
+        ['label' => 'Thông báo của tôi', 'route' => 'quanly.notifications.index', 'active' => 'quanly.notifications.*',
+        'icon' => '
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
+        <path d="M10 20a2.2 2.2 0 0 0 4 0" />'],
         ['label' => 'Quản lý thông báo', 'route' => 'quanly.notices.index', 'active' => 'quanly.notices.*',
         'icon' => '
         <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
@@ -120,6 +124,11 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $item['icon'] !!}</svg>
             </span>
             <span class="nav-text">{{ $item['label'] }}</span>
+            @if ($item['route'] === 'quanly.notifications.index' && ($unreadManagerNotificationsCount ?? 0) > 0)
+                <span class="nav-badge" aria-label="{{ $unreadManagerNotificationsCount }} thông báo chưa đọc">
+                    {{ $unreadManagerNotificationsCount > 99 ? '99+' : $unreadManagerNotificationsCount }}
+                </span>
+            @endif
         </a>
         @endforeach
         @endforeach
@@ -222,6 +231,22 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    #manager-sidebar .nav-badge {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #d93036;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1;
     }
 
     /* Ô icon */

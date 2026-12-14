@@ -12,12 +12,16 @@
     <div class="sp"></div>
 
     <button class="ib" type="button" data-theme-toggle aria-label="Đổi chế độ sáng hoặc tối"></button>
-    <button class="ib" type="button" aria-label="Việc cần xử lý" data-notification-button>
+    <a class="ib manager-notification-link" href="{{ route('quanly.notifications.index') }}"
+        aria-label="{{ $unreadManagerNotificationsCount ?? 0 }} thông báo chưa đọc" title="Thông báo">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
             <path d="M10 20a2.2 2.2 0 0 0 4 0" />
         </svg>
-    </button>
+        @if (($unreadManagerNotificationsCount ?? 0) > 0)
+            <i id="bd">{{ $unreadManagerNotificationsCount > 99 ? '99+' : $unreadManagerNotificationsCount }}</i>
+        @endif
+    </a>
 
     <div class="us">
         @php
@@ -128,6 +132,11 @@
 
     .ib svg {
         pointer-events: none;
+    }
+
+    .manager-notification-link {
+        color: inherit;
+        text-decoration: none;
     }
 
     .ub {

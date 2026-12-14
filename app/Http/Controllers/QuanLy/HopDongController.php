@@ -1,11 +1,12 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\QuanLy;
 
-use App\Models\QuanLy;
+use App\Http\Controllers\Controller;
+use App\Models\HopDong;
 use Illuminate\Http\Request;
 
-class QuanLyController extends Controller
+class HopDongController extends Controller
 {
     /**
      * Display a listing of the resource.
@@ -34,7 +35,7 @@ class QuanLyController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(QuanLy $quanLy)
+    public function show(HopDong $hopDong)
     {
         //
     }
@@ -42,7 +43,7 @@ class QuanLyController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(QuanLy $quanLy)
+    public function edit(HopDong $hopDong)
     {
         //
     }
@@ -50,7 +51,7 @@ class QuanLyController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, QuanLy $quanLy)
+    public function update(Request $request, HopDong $hopDong)
     {
         //
     }
@@ -58,7 +59,7 @@ class QuanLyController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(QuanLy $quanLy)
+    public function destroy(HopDong $hopDong)
     {
         //
     }

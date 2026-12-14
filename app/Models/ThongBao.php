@@ -3,90 +3,121 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Database\Factories\ThongBaoFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ThongBao extends Model
 {
-    /** @use HasFactory<\Database\Factories\ThongBaoFactory> */
+    /** @use HasFactory<ThongBaoFactory> */
     use HasFactory;
 
+    protected $table = 'thong_bao';
+
     public const DOI_TUONG = [
-        'Sinh vien'    => 'Toàn bộ sinh viên',
+        'Sinh vien' => 'Toàn bộ sinh viên',
         'Theo toa nha' => 'Theo tòa nhà',
-        'Ban quan ly'  => 'Ban quản lý',
+        'Ban quan ly' => 'Ban quản lý',
     ];
 
     public const TRANG_THAI = [
         'Hien thi' => 'Đã gửi',
-        'An'       => 'Nháp',
+        'An' => 'Nháp',
     ];
 
     public const TRANG_THAI_CSS = [
         'Hien thi' => 'ok',
-        'An'       => 'wa',
+        'An' => 'wa',
     ];
 
-    protected $table = 'thong_bao';
-
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'ma_thong_bao',
+        'tieu_de',
+        'noi_dung',
+        'sinh_vien_id',
+        'toa_nha_id',
+        'doi_tuong_nhan',
+        'ngay_tao',
+        'trang_thai',
+        'quan_ly_id',
+    ];
 
     protected function casts(): array
     {
-        return ['ngay_tao' => 'datetime'];
+        return [
+            'ngay_tao' => 'datetime',
+        ];
     }
 
     public function quanLy(): BelongsTo
     {
-        return $this->belongsTo(QuanLy::class, 'quan_ly_id', 'id');
+        return $this->belongsTo(QuanLy::class, 'quan_ly_id');
     }
 
-    /**
-     * Thông báo sinh viên được xem: đang hiển thị và gửi tới sinh viên / tất cả.
-     * (MySQL collation utf8mb4_unicode_ci không phân biệt dấu nên "Sinh viên" = "Sinh vien".)
-     */
-    public function scopeChoSinhVien(Builder $query): Builder
+    public function toaNha(): BelongsTo
+    {
+        return $this->belongsTo(ToaNha::class, 'toa_nha_id');
+    }
+
+    public function scopeVisibleToStudents(Builder $query, ?int $sinhVienId = null, ?int $toaNhaId = null): Builder
     {
         return $query
-            ->whereIn('trang_thai', ['Hien thi', 'Dang hien thi'])
-            ->where(function ($q) {
-                $q->whereNull('doi_tuong_nhan')
-                    ->orWhere('doi_tuong_nhan', '')
-                    ->orWhereIn('doi_tuong_nhan', ['Sinh vien', 'Tat ca', 'Toan bo', 'Moi nguoi']);
+            ->whereIn('thong_bao.trang_thai', ['Hien thi', 'Hiển thị', 'Da gui', 'Đã gửi'])
+            ->where(function (Builder $query) use ($sinhVienId, $toaNhaId): void {
+                $query->where(function (Builder $query): void {
+                    $query->whereNull('thong_bao.sinh_vien_id')
+                        ->whereNull('thong_bao.toa_nha_id')
+                        ->where(function (Builder $query): void {
+                            $query->whereNull('thong_bao.doi_tuong_nhan')
+                                ->orWhere('thong_bao.doi_tuong_nhan', '')
+                                ->orWhereRaw('LOWER(thong_bao.doi_tuong_nhan) IN (?, ?, ?, ?)', [
+                                    'sinh vien',
+                                    'sinh viên',
+                                    'tat ca',
+                                    'tất cả',
+                                ]);
+                        });
+                });
+
+                if ($sinhVienId !== null) {
+                    $query->orWhere('thong_bao.sinh_vien_id', $sinhVienId);
+                }
+
+                if ($toaNhaId !== null) {
+                    $query->orWhere(function (Builder $buildingQuery) use ($toaNhaId): void {
+                        $buildingQuery->whereNull('thong_bao.sinh_vien_id')
+                            ->where('thong_bao.toa_nha_id', $toaNhaId)
+                            ->whereIn('thong_bao.doi_tuong_nhan', ['Theo toa nha', 'Theo tòa nhà']);
+                    });
+                }
             });
     }
 
+    public function scopeChoSinhVien(Builder $query, ?int $sinhVienId = null, ?int $toaNhaId = null): Builder
+    {
+        return $this->scopeVisibleToStudents($query, $sinhVienId, $toaNhaId);
+    }
     public function laMoi(): bool
     {
-        $moc = $this->ngay_tao ?? $this->created_at;
+        $createdAt = $this->ngay_tao ?? $this->created_at;
 
-        return $moc !== null && $moc->gte(now()->subDays(7));
+        return $createdAt !== null && $createdAt->gte(now()->subDays(7));
     }
 
     public function trangThaiCode(): string
     {
-        $raw = trim((string) ($this->trang_thai ?? ''));
-
-        if (in_array($raw, ['An', 'Nhap', 'Nháp'], true)) {
-            return 'An';
-        }
-
-        return 'Hien thi';
+        return in_array(trim((string) $this->trang_thai), ['An', 'Nhap', 'Nháp'], true) ? 'An' : 'Hien thi';
     }
 
     public function trangThaiLabel(): string
     {
-        $code = $this->trangThaiCode();
-
-        return self::TRANG_THAI[$code] ?? $code;
+        return self::TRANG_THAI[$this->trangThaiCode()];
     }
 
     public function trangThaiCss(): string
     {
-        $code = $this->trangThaiCode();
-
-        return self::TRANG_THAI_CSS[$code] ?? 'ok';
+        return self::TRANG_THAI_CSS[$this->trangThaiCode()];
     }
 
     public function laNhap(): bool
@@ -96,27 +127,25 @@ class ThongBao extends Model
 
     public function doiTuongCode(): string
     {
-        $raw = trim((string) ($this->doi_tuong_nhan ?? ''));
+        $rawAudience = trim((string) ($this->doi_tuong_nhan ?? ''));
 
-        if ($raw === '' || in_array($raw, ['Sinh vien', 'Sinh viên', 'Tat ca', 'Tất cả', 'Toan bo', 'Toan bo sinh vien', 'Toàn bộ sinh viên', 'Moi nguoi'], true)) {
+        if ($rawAudience === '' || in_array($rawAudience, ['Sinh vien', 'Sinh viên', 'Tat ca', 'Tất cả', 'Toan bo', 'Toàn bộ', 'Moi nguoi'], true)) {
             return 'Sinh vien';
         }
 
-        if (in_array($raw, ['Theo toa nha', 'Theo tòa nhà'], true)) {
+        if (in_array($rawAudience, ['Theo toa nha', 'Theo tòa nhà'], true)) {
             return 'Theo toa nha';
         }
 
-        if (in_array($raw, ['Ban quan ly', 'Ban quản lý'], true)) {
+        if (in_array($rawAudience, ['Ban quan ly', 'Ban quản lý'], true)) {
             return 'Ban quan ly';
         }
 
-        return $raw;
+        return $rawAudience;
     }
 
     public function doiTuongLabel(): string
     {
-        $code = $this->doiTuongCode();
-
-        return self::DOI_TUONG[$code] ?? $code;
+        return self::DOI_TUONG[$this->doiTuongCode()] ?? $this->doiTuongCode();
     }
 }

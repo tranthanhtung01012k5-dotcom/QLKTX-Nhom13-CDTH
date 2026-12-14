@@ -19,6 +19,15 @@ $studentInitials = mb_substr($studentName, 0, 2);
         </span>
     </span>
 
+    <a class="student-notifications" href="{{ route('sinhvien.notifications.index') }}"
+        aria-label="{{ $badge['thongBao'] ?? 0 }} thông báo chưa đọc" title="Thông báo">
+        <span aria-hidden="true">🔔</span>
+        <span class="notification-word">Thông báo</span>
+        @if (($badge['thongBao'] ?? 0) > 0)
+            <span class="notification-count">{{ $badge['thongBao'] > 99 ? '99+' : $badge['thongBao'] }}</span>
+        @endif
+    </a>
+
     <button type="button"
         class="b q s"
         data-theme-toggle
@@ -98,6 +107,40 @@ $studentInitials = mb_substr($studentName, 0, 2);
         color: #fff;
     }
 
+    .student-notifications {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 40px;
+        padding: 0 12px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, .18);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .student-notifications:hover {
+        background: rgba(255, 255, 255, .28);
+    }
+
+    .student-notifications .notification-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 99px;
+        background: #D93036;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1;
+    }
+
     .logout-form {
         margin: 0;
     }
@@ -109,6 +152,14 @@ $studentInitials = mb_substr($studentName, 0, 2);
     @media (max-width: 820px) {
         .student-header {
             margin-left: 0;
+        }
+
+        .student-notifications .notification-word {
+            display: none;
+        }
+
+        .student-notifications {
+            padding: 0 8px;
         }
     }
 </style>

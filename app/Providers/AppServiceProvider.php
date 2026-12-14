@@ -60,8 +60,8 @@ class AppServiceProvider extends ServiceProvider
             fn ($expression) => "<?php echo \\App\\Support\\TrangThai::pill({$expression}); ?>"
         );
 
-        // Sinh viên sidebar badges
-        View::composer('sinhvien.partial.aside', function ($view) {
+        // Student portal badges
+        View::composer('layoutmaster.layoutSinhVien', function ($view): void {
 
             $badge = [
                 'hoaDon' => 0,
@@ -94,26 +94,27 @@ class AppServiceProvider extends ServiceProvider
                         ->whereNull('ngay_hoan_thanh')
                         ->count();
 
-                    $badge['thongBao'] = ThongBao::choSinhVien()
-                        ->where(function ($query) {
-                            $query->where(
-                                'ngay_tao',
-                                '>=',
-                                now()->subDays(7)
-                            )->orWhere(function ($query2) {
-                                $query2->whereNull('ngay_tao')
-                                    ->where(
-                                        'created_at',
-                                        '>=',
-                                        now()->subDays(7)
-                                    );
-                            });
+                    $badge['thongBao'] = ThongBao::choSinhVien((int) $idSinhVien)
+                        ->leftJoin('thong_bao_da_doc', function ($join) use ($idSinhVien): void {
+                            $join->on('thong_bao_da_doc.thong_bao_id', '=', 'thong_bao.id')
+                                ->where('thong_bao_da_doc.sinh_vien_id', '=', $idSinhVien);
                         })
-                        ->count();
+                        ->whereNull('thong_bao_da_doc.id')
+                        ->count('thong_bao.id');
                 }
             }
 
-            $view->with('badge', $badge);
+            $view->with('badge', $badge)
+                ->with('unreadNotificationsCount', $badge['thongBao']);
+        });
+
+        View::composer(['quanly.partial.header', 'quanly.partial.aside'], function ($view): void {
+            $taiKhoan = Auth::guard('tai_khoan')->user();
+            $unreadManagerNotificationsCount = $taiKhoan && (int) $taiKhoan->vai_tro === 1
+                ? $taiKhoan->unreadNotifications()->count()
+                : 0;
+
+            $view->with('unreadManagerNotificationsCount', $unreadManagerNotificationsCount);
         });
 
         Paginator::defaultView('quanly.partials.pagination');
