@@ -13,9 +13,10 @@ class ThongBao extends Model
     use HasFactory;
 
     public const DOI_TUONG = [
-        'Sinh vien'    => 'Toàn bộ sinh viên',
+        'Sinh vien' => 'Toàn bộ sinh viên',
         'Theo toa nha' => 'Theo tòa nhà',
-        'Ban quan ly'  => 'Ban quản lý',
+        'Sinh vien chi dinh' => 'Sinh viên chỉ định',
+        'Ban quan ly' => 'Ban quản lý',
     ];
 
     public const TRANG_THAI = [
@@ -40,6 +41,16 @@ class ThongBao extends Model
     public function quanLy(): BelongsTo
     {
         return $this->belongsTo(QuanLy::class, 'quan_ly_id', 'id');
+    }
+
+    public function toaNha(): BelongsTo
+    {
+        return $this->belongsTo(ToaNha::class, 'toa_nha_id');
+    }
+
+    public function sinhVien(): BelongsTo
+    {
+        return $this->belongsTo(SinhVien::class, 'sinh_vien_id');
     }
 
     /**
@@ -98,12 +109,20 @@ class ThongBao extends Model
     {
         $raw = trim((string) ($this->doi_tuong_nhan ?? ''));
 
-        if ($raw === '' || in_array($raw, ['Sinh vien', 'Sinh viên', 'Tat ca', 'Tất cả', 'Toan bo', 'Toan bo sinh vien', 'Toàn bộ sinh viên', 'Moi nguoi'], true)) {
+        if ($raw === '') {
+            return $this->sinh_vien_id !== null ? 'Sinh vien chi dinh' : 'Sinh vien';
+        }
+
+        if (in_array($raw, ['Sinh vien', 'Sinh viên', 'Tat ca', 'Tất cả', 'Toan bo', 'Toan bo sinh vien', 'Toàn bộ sinh viên', 'Moi nguoi'], true)) {
             return 'Sinh vien';
         }
 
         if (in_array($raw, ['Theo toa nha', 'Theo tòa nhà'], true)) {
             return 'Theo toa nha';
+        }
+
+        if (in_array($raw, ['Sinh vien chi dinh', 'Sinh viên chỉ định', 'Ca nhan', 'Cá nhân'], true)) {
+            return 'Sinh vien chi dinh';
         }
 
         if (in_array($raw, ['Ban quan ly', 'Ban quản lý'], true)) {

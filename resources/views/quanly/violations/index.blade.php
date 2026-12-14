@@ -200,12 +200,25 @@
                     </td>
                     <td class="ac">
                         <div class="table-actions">
+                            @php
+                                $editStudentPayload = $viPham->sinhVien ? [
+                                    'id' => $viPham->sinhVien->id,
+                                    'ma_sinh_vien' => $viPham->sinhVien->ma_sinh_vien,
+                                    'ho_va_ten' => $viPham->sinhVien->ho_va_ten,
+                                    'lop' => $viPham->sinhVien->lop,
+                                    'so_dien_thoai' => $viPham->sinhVien->so_dien_thoai,
+                                    'phong' => $viPham->sinhVien->phong
+                                        ? trim(($viPham->sinhVien->phong->ma_phong ?? '').($viPham->sinhVien->phong->ten_phong ? ' – '.$viPham->sinhVien->phong->ten_phong : ''), ' –')
+                                        : null,
+                                    'toa_nha' => $viPham->sinhVien->phong?->tang?->toaNha?->ten_toa,
+                                ] : null;
+                            @endphp
                             <a
                                 href="{{ route('quanly.violations.edit', $viPham) }}"
                                 class="btn btn-secondary btn-small"
                                 data-edit-violation
                                 data-action="{{ route('quanly.violations.update', $viPham) }}"
-                                data-sinh-vien-id="{{ $viPham->sinh_vien_id }}"
+                                data-sinh-vien='@json($editStudentPayload)'
                                 data-ten-vi-pham="{{ $viPham->ten_vi_pham }}"
                                 data-hinh-thuc="{{ $viPham->hinh_thuc_xu_ly }}"
                                 data-muc-phat="{{ (int) $viPham->muc_phat }}"
@@ -263,7 +276,7 @@
         <input type="hidden" name="_modal_action" id="violation-modal-action" value="{{ $modalAction }}">
 
         <div class="db">
-            @include('quanly.violations._form', ['viPham' => null, 'sinhVienList' => $sinhVienList])
+            @include('quanly.violations._form', ['viPham' => null, 'selectedSinhVien' => $selectedSinhVien ?? null])
         </div>
 
         <div class="df">
@@ -357,15 +370,27 @@
             modeInput.value = 'create';
             actionInput.value = storeAction;
 
-            form.querySelector('[name="sinh_vien_id"]').value = '';
-            form.querySelector('[name="ten_vi_pham"]').selectedIndex = 0;
-            form.querySelector('[name="hinh_thuc_xu_ly"]').selectedIndex = 0;
+            const studentLookup = form.querySelector('[data-student-lookup]');
+            const typeSelect = form.querySelector('[name="ten_vi_pham"]');
+            const otherInput = form.querySelector('[name="ten_vi_pham_khac"]');
+            const penaltySelect = form.querySelector('[name="hinh_thuc_xu_ly"]');
+
+            window.KTXStudentLookup?.clear(studentLookup);
+            if (typeSelect) {
+                typeSelect.selectedIndex = 0;
+                typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (otherInput) otherInput.value = '';
+            if (penaltySelect) {
+                penaltySelect.selectedIndex = 0;
+                penaltySelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
             form.querySelector('[name="muc_phat"]').value = '0';
             form.querySelector('[name="ngay_vi_pham"]').value = todayDate;
             form.querySelector('[name="trang_thai"]').value = 'Da ghi nhan';
 
             dialog.showModal();
-            form.querySelector('[name="sinh_vien_id"]')?.focus();
+            form.querySelector('[data-student-code]')?.focus();
         };
 
         document.querySelector('[data-open-violation-create]')?.addEventListener('click', openCreateModal);
@@ -381,9 +406,39 @@
                 modeInput.value = 'edit';
                 actionInput.value = btn.dataset.action;
 
-                form.querySelector('[name="sinh_vien_id"]').value = btn.dataset.sinhVienId || '';
-                ensureOptionExists(form.querySelector('[name="ten_vi_pham"]'), btn.dataset.tenViPham || '');
-                ensureOptionExists(form.querySelector('[name="hinh_thuc_xu_ly"]'), btn.dataset.hinhThuc || '');
+                const studentLookup = form.querySelector('[data-student-lookup]');
+                let studentPayload = null;
+                try {
+                    studentPayload = btn.dataset.sinhVien ? JSON.parse(btn.dataset.sinhVien) : null;
+                } catch {
+                    studentPayload = null;
+                }
+                if (studentPayload) {
+                    window.KTXStudentLookup?.setStudent(studentLookup, studentPayload);
+                } else {
+                    window.KTXStudentLookup?.clear(studentLookup);
+                }
+
+                const typeSelect = form.querySelector('[name="ten_vi_pham"]');
+                const otherInput = form.querySelector('[name="ten_vi_pham_khac"]');
+                const rawType = (btn.dataset.tenViPham || '').trim();
+                const predefinedTypes = Array.from(typeSelect?.options || [])
+                    .map((opt) => opt.value)
+                    .filter((val) => val !== 'Khác');
+
+                if (typeSelect && predefinedTypes.includes(rawType)) {
+                    typeSelect.value = rawType;
+                    typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (otherInput) otherInput.value = '';
+                } else if (typeSelect) {
+                    typeSelect.value = 'Khác';
+                    typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (otherInput) otherInput.value = rawType === 'Khác' ? '' : rawType;
+                }
+
+                const penaltySelect = form.querySelector('[name="hinh_thuc_xu_ly"]');
+                ensureOptionExists(penaltySelect, btn.dataset.hinhThuc || '');
+                penaltySelect?.dispatchEvent(new Event('change', { bubbles: true }));
                 form.querySelector('[name="muc_phat"]').value = btn.dataset.mucPhat ?? '0';
                 form.querySelector('[name="ngay_vi_pham"]').value = btn.dataset.ngay || todayDate;
                 form.querySelector('[name="trang_thai"]').value = btn.dataset.trangThai || 'Da ghi nhan';

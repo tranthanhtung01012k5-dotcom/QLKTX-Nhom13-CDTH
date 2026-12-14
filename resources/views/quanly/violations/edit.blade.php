@@ -15,7 +15,7 @@
 <form method="POST" action="{{ route('quanly.violations.update', $viPham) }}" class="card form-card" novalidate>
     @csrf
     @method('PUT')
-    @include('quanly.violations._form', ['viPham' => $viPham, 'sinhVienList' => $sinhVienList])
+    @include('quanly.violations._form', ['viPham' => $viPham, 'selectedSinhVien' => $selectedSinhVien ?? null])
 
     <div class="form-actions">
         <a class="btn btn-secondary" href="{{ route('quanly.violations.index') }}">Hủy</a>

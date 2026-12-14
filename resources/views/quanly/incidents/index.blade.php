@@ -106,6 +106,8 @@
     <div>
         <h1>Xử lý sự cố</h1>
     </div>
+
+    <a class="btn" href="{{ route('quanly.incidents.create') }}">+ Tạo sự cố</a>
 </div>
 
 <section class="card">
