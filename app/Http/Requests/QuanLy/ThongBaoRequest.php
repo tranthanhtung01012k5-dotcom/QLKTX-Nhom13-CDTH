@@ -22,6 +22,14 @@ class ThongBaoRequest extends FormRequest
     {
         $audience = (string) $this->input('doi_tuong_nhan', '');
 
+        if ($audience !== 'Theo toa nha') {
+            $this->merge(['toa_nha_id' => null]);
+        }
+
+        if ($audience !== 'Theo phong') {
+            $this->merge(['phong_id' => null]);
+        }
+
         if ($audience !== 'Sinh vien chi dinh') {
             if ($this->has('ma_sinh_vien') || $this->has('sinh_vien_id')) {
                 $this->merge([
@@ -62,6 +70,12 @@ class ThongBaoRequest extends FormRequest
                 'integer',
                 Rule::requiredIf($audience === 'Theo toa nha'),
                 'exists:toa_nha,id',
+            ],
+            'phong_id' => [
+                'nullable',
+                'integer',
+                Rule::requiredIf($audience === 'Theo phong'),
+                'exists:phong,id',
             ],
             'ma_sinh_vien' => [
                 'nullable',
@@ -113,6 +127,7 @@ class ThongBaoRequest extends FormRequest
             'tieu_de' => 'Tiêu đề',
             'doi_tuong_nhan' => 'Đối tượng',
             'toa_nha_id' => 'Tòa nhà',
+            'phong_id' => 'Phòng',
             'ma_sinh_vien' => 'Sinh viên chỉ định',
             'sinh_vien_id' => 'Sinh viên chỉ định',
             'ngay_tao' => 'Ngày',

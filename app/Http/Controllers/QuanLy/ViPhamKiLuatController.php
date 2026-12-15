@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ViPhamKiLuatController extends Controller
 {
@@ -113,6 +114,7 @@ class ViPhamKiLuatController extends Controller
             'muc_phat' => $mucPhat,
             'ngay_vi_pham' => $data['ngay_vi_pham'],
             'trang_thai' => $data['trang_thai'],
+            'ly_do_huy' => $data['trang_thai'] === 'Da huy' ? trim($data['ly_do_huy']) : null,
             'quan_ly_id' => $this->currentQuanLyId(),
         ]);
 
@@ -157,6 +159,7 @@ class ViPhamKiLuatController extends Controller
             'muc_phat' => $mucPhat,
             'ngay_vi_pham' => $data['ngay_vi_pham'],
             'trang_thai' => $data['trang_thai'],
+            'ly_do_huy' => $data['trang_thai'] === 'Da huy' ? trim($data['ly_do_huy']) : null,
             'quan_ly_id' => $vi_pham_ki_luat->quan_ly_id ?? $this->currentQuanLyId(),
         ]);
 
@@ -174,10 +177,19 @@ class ViPhamKiLuatController extends Controller
             'trang_thai.in' => 'Trạng thái không hợp lệ.',
         ]);
 
-        $vi_pham_ki_luat->update([
+        $vi_pham_ki_luat->forceFill([
             'trang_thai' => $validated['trang_thai'],
+            'ly_do_huy' => $validated['trang_thai'] === 'Da huy' ? trim((string) $request->input('ly_do_huy')) : null,
             'quan_ly_id' => $vi_pham_ki_luat->quan_ly_id ?? $this->currentQuanLyId(),
         ]);
+        if ($validated['trang_thai'] === 'Da huy') {
+            $request->validate(['ly_do_huy' => ['required', 'string', 'max:2000']]);
+            if ($vi_pham_ki_luat->thanhToans()->where('trang_thai', 'Da thanh toan')->exists()) {
+                throw ValidationException::withMessages(['trang_thai' => 'Không thể hủy khoản phạt đã được thanh toán.']);
+            }
+            $vi_pham_ki_luat->ly_do_huy = trim((string) $request->input('ly_do_huy'));
+        }
+        $vi_pham_ki_luat->save();
 
         $message = 'Đã cập nhật trạng thái vi phạm '.$vi_pham_ki_luat->ma_vi_pham.'.';
 
@@ -198,6 +210,9 @@ class ViPhamKiLuatController extends Controller
 
     public function destroy(ViPhamKiLuat $vi_pham_ki_luat): RedirectResponse
     {
+        if ($vi_pham_ki_luat->thanhToans()->exists()) {
+            throw ValidationException::withMessages(['vi_pham' => 'Không thể xóa vi phạm đã có lịch sử thanh toán. Hãy hủy vi phạm kèm lý do nếu chưa thanh toán.']);
+        }
         $proof = $vi_pham_ki_luat->minh_chung;
         if ($proof && ! preg_match('#^https?://#i', $proof) && ! str_contains($proof, '..')) {
             foreach (['local', 'public'] as $disk) {

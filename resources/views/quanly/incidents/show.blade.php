@@ -106,5 +106,16 @@
         </a>
     </div>
     @endif
+
+    <div class="detail-block">
+        <h3>Lịch sử tiếp nhận và xử lý</h3>
+        @forelse ($suCo->lichSu as $history)
+            <article class="rw">
+                <span class="g1"><strong>{{ $history->trang_thai_moi ? \App\Models\SuCo::TRANG_THAI[$history->trang_thai_moi] ?? $history->trang_thai_moi : 'Cập nhật' }}</strong><small>{{ $history->created_at?->format('d/m/Y H:i') }} · {{ $history->quanLy?->ho_ten ?? 'Ban quản lý' }}</small>@if ($history->ghi_chu)<small>{{ $history->ghi_chu }}</small>@endif</span>
+            </article>
+        @empty
+            <p>Chưa có lịch sử xử lý.</p>
+        @endforelse
+    </div>
 </section>
 @endsection

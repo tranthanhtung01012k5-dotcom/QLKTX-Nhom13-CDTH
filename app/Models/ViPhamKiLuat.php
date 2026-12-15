@@ -6,6 +6,7 @@ use Database\Factories\ViPhamKiLuatFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class ViPhamKiLuat extends Model
@@ -59,6 +60,7 @@ class ViPhamKiLuat extends Model
         'trang_thai',
         'sinh_vien_id',
         'quan_ly_id',
+        'ly_do_huy',
     ];
 
     protected function casts(): array
@@ -77,6 +79,11 @@ class ViPhamKiLuat extends Model
     public function quanLy(): BelongsTo
     {
         return $this->belongsTo(QuanLy::class, 'quan_ly_id');
+    }
+
+    public function thanhToans(): HasMany
+    {
+        return $this->hasMany(ThanhToanKyLuat::class, 'ky_luat_id');
     }
 
     public function trangThaiCode(): string

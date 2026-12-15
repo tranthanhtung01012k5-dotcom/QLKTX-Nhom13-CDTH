@@ -4,13 +4,17 @@ namespace App\Http\Controllers\QuanLy;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\QuanLy\SuCoRequest;
+use App\Models\LichSuSuCo;
 use App\Models\Phong;
 use App\Models\QuanLy;
 use App\Models\SuCo;
+use App\Models\Tang;
+use App\Models\ToaNha;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -37,7 +41,7 @@ class SuCoController extends Controller
         $query = SuCo::query()->with(['phong', 'sinhVien', 'quanLy']);
 
         if ($q !== '') {
-            $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $q) . '%';
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
             $query->where(function ($sub) use ($like) {
                 $sub->where('ma_su_co', 'like', $like)
                     ->orWhere('loai_su_co', 'like', $like)
@@ -81,10 +85,12 @@ class SuCoController extends Controller
 
     public function create(): View
     {
-        $phongList = Phong::query()->orderBy('ma_phong')->get(['id', 'ma_phong', 'ten_phong']);
+        $phongList = Phong::query()->with('tang.toaNha')->orderBy('ma_phong')->get(['id', 'ma_phong', 'ten_phong', 'tang_id']);
+        $toaNhaList = ToaNha::query()->orderBy('ten_toa')->get(['id', 'ma_toa', 'ten_toa']);
+        $tangList = Tang::query()->orderBy('ten_tang')->get(['id', 'ma_tang', 'ten_tang', 'toa_nha_id']);
         $quanLyList = QuanLy::query()->orderBy('ho_ten')->get(['id', 'ho_ten']);
 
-        return view('quanly.incidents.create', compact('phongList', 'quanLyList'));
+        return view('quanly.incidents.create', compact('phongList', 'toaNhaList', 'tangList', 'quanLyList'));
     }
 
     public function store(SuCoRequest $request): RedirectResponse
@@ -96,38 +102,48 @@ class SuCoController extends Controller
         );
 
         $suCo = SuCo::create([
-            'ma_su_co'       => $this->generateCode(),
-            'phong_id'       => (int) $data['phong_id'],
-            'loai_su_co'     => trim($data['loai_su_co']),
-            'vi_tri'         => isset($data['vi_tri']) ? trim($data['vi_tri']) : null,
-            'mo_ta'          => trim($data['mo_ta']),
+            'ma_su_co' => $this->generateCode(),
+            'phong_id' => (int) $data['phong_id'],
+            'loai_su_co' => trim($data['loai_su_co']),
+            'vi_tri' => isset($data['vi_tri']) ? trim($data['vi_tri']) : null,
+            'mo_ta' => trim($data['mo_ta']),
             'muc_do_uu_tien' => $data['muc_do_uu_tien'],
-            'ghi_chu_xu_ly'  => isset($data['ghi_chu_xu_ly']) ? trim($data['ghi_chu_xu_ly']) : null,
-            'ngay_bao_cao'   => now(),
+            'ghi_chu_xu_ly' => isset($data['ghi_chu_xu_ly']) ? trim($data['ghi_chu_xu_ly']) : null,
+            'ngay_bao_cao' => now(),
             ...$statusFields,
+        ]);
+        LichSuSuCo::query()->create([
+            'su_co_id' => $suCo->id,
+            'quan_ly_id' => $this->currentQuanLyId(),
+            'trang_thai_moi' => $suCo->trang_thai,
+            'ghi_chu' => $suCo->ghi_chu_xu_ly ?: 'Tạo hồ sơ sự cố.',
         ]);
 
         return redirect()
             ->route('quanly.incidents.index')
-            ->with('status', 'Đã thêm sự cố ' . $suCo->ma_su_co . '.');
+            ->with('status', 'Đã thêm sự cố '.$suCo->ma_su_co.'.');
     }
 
     public function show(SuCo $su_co): View
     {
-        $su_co->load(['phong.tang.toaNha', 'sinhVien', 'quanLy']);
+        $su_co->load(['phong.tang.toaNha', 'sinhVien', 'quanLy', 'lichSu.quanLy']);
 
         return view('quanly.incidents.show', ['suCo' => $su_co]);
     }
 
     public function edit(SuCo $su_co): View
     {
-        $su_co->load(['phong', 'sinhVien', 'quanLy']);
-        $phongList = Phong::query()->orderBy('ma_phong')->get(['id', 'ma_phong', 'ten_phong']);
+        $su_co->load(['phong.tang', 'sinhVien', 'quanLy']);
+        $phongList = Phong::query()->with('tang.toaNha')->orderBy('ma_phong')->get(['id', 'ma_phong', 'ten_phong', 'tang_id']);
+        $toaNhaList = ToaNha::query()->orderBy('ten_toa')->get(['id', 'ma_toa', 'ten_toa']);
+        $tangList = Tang::query()->orderBy('ten_tang')->get(['id', 'ma_tang', 'ten_tang', 'toa_nha_id']);
         $quanLyList = QuanLy::query()->orderBy('ho_ten')->get(['id', 'ho_ten']);
 
         return view('quanly.incidents.edit', [
-            'suCo'       => $su_co,
-            'phongList'  => $phongList,
+            'suCo' => $su_co,
+            'phongList' => $phongList,
+            'toaNhaList' => $toaNhaList,
+            'tangList' => $tangList,
             'quanLyList' => $quanLyList,
         ]);
     }
@@ -135,6 +151,7 @@ class SuCoController extends Controller
     public function update(SuCoRequest $request, SuCo $su_co): RedirectResponse
     {
         $data = $request->validated();
+        $oldStatus = $su_co->trangThaiCode();
         $statusFields = $this->buildStatusAttributes(
             $data['trang_thai'],
             isset($data['quan_ly_id']) ? (int) $data['quan_ly_id'] : null,
@@ -142,18 +159,25 @@ class SuCoController extends Controller
         );
 
         $su_co->update([
-            'phong_id'       => (int) $data['phong_id'],
-            'loai_su_co'     => trim($data['loai_su_co']),
-            'vi_tri'         => isset($data['vi_tri']) ? trim($data['vi_tri']) : null,
-            'mo_ta'          => trim($data['mo_ta']),
+            'phong_id' => (int) $data['phong_id'],
+            'loai_su_co' => trim($data['loai_su_co']),
+            'vi_tri' => isset($data['vi_tri']) ? trim($data['vi_tri']) : null,
+            'mo_ta' => trim($data['mo_ta']),
             'muc_do_uu_tien' => $data['muc_do_uu_tien'],
-            'ghi_chu_xu_ly'  => isset($data['ghi_chu_xu_ly']) ? trim($data['ghi_chu_xu_ly']) : null,
+            'ghi_chu_xu_ly' => isset($data['ghi_chu_xu_ly']) ? trim($data['ghi_chu_xu_ly']) : null,
             ...$statusFields,
+        ]);
+        LichSuSuCo::query()->create([
+            'su_co_id' => $su_co->id,
+            'quan_ly_id' => $this->currentQuanLyId(),
+            'trang_thai_cu' => $oldStatus,
+            'trang_thai_moi' => $su_co->trangThaiCode(),
+            'ghi_chu' => $su_co->ghi_chu_xu_ly ?: 'Cập nhật thông tin sự cố.',
         ]);
 
         return redirect()
             ->route('quanly.incidents.index')
-            ->with('status', 'Đã cập nhật sự cố ' . $su_co->ma_su_co . '.');
+            ->with('status', 'Đã cập nhật sự cố '.$su_co->ma_su_co.'.');
     }
 
     public function updateStatus(Request $request, SuCo $su_co): JsonResponse|RedirectResponse
@@ -162,22 +186,30 @@ class SuCoController extends Controller
             'trang_thai' => ['required', 'string', Rule::in(array_keys(SuCo::TRANG_THAI))],
         ], [
             'trang_thai.required' => 'Vui lòng chọn trạng thái.',
-            'trang_thai.in'       => 'Trạng thái không hợp lệ.',
+            'trang_thai.in' => 'Trạng thái không hợp lệ.',
         ]);
 
         $selectedManagerId = $validated['trang_thai'] === 'Chua xu ly' ? null : $su_co->quan_ly_id;
+        $oldStatus = $su_co->trangThaiCode();
         $statusFields = $this->buildStatusAttributes($validated['trang_thai'], $selectedManagerId, $su_co);
         $su_co->update($statusFields);
+        LichSuSuCo::query()->create([
+            'su_co_id' => $su_co->id,
+            'quan_ly_id' => $this->currentQuanLyId(),
+            'trang_thai_cu' => $oldStatus,
+            'trang_thai_moi' => $su_co->trangThaiCode(),
+            'ghi_chu' => $su_co->ghi_chu_xu_ly,
+        ]);
 
-        $message = 'Đã cập nhật trạng thái sự cố ' . $su_co->ma_su_co . '.';
+        $message = 'Đã cập nhật trạng thái sự cố '.$su_co->ma_su_co.'.';
 
         if ($request->expectsJson()) {
             return response()->json([
-                'ok'         => true,
+                'ok' => true,
                 'trang_thai' => $su_co->trangThaiCode(),
-                'label'      => $su_co->trangThaiLabel(),
-                'css'        => $su_co->trangThaiCss(),
-                'message'    => $message,
+                'label' => $su_co->trangThaiLabel(),
+                'css' => $su_co->trangThaiCss(),
+                'message' => $message,
             ]);
         }
 
@@ -201,7 +233,7 @@ class SuCoController extends Controller
 
         return redirect()
             ->route('quanly.incidents.index')
-            ->with('status', 'Đã xóa sự cố ' . $ma . '.');
+            ->with('status', 'Đã xóa sự cố '.$ma.'.');
     }
 
     public function attachment(SuCo $su_co): Response|RedirectResponse
@@ -217,7 +249,7 @@ class SuCoController extends Controller
             if (Storage::disk($disk)->exists($path)) {
                 return Storage::disk($disk)->response($path, null, [
                     'X-Content-Type-Options' => 'nosniff',
-                    'Cache-Control'          => 'private, max-age=0, must-revalidate',
+                    'Cache-Control' => 'private, max-age=0, must-revalidate',
                 ]);
             }
         }
@@ -228,7 +260,7 @@ class SuCoController extends Controller
     /**
      * Đồng bộ trang_thai với ngay_hoan_thanh và quan_ly_id để khu vực Sinh viên và Quản lý hiển thị nhất quán.
      *
-     * @return array{trang_thai: string, ngay_hoan_thanh: \Illuminate\Support\Carbon|null, quan_ly_id: int|null}
+     * @return array{trang_thai: string, ngay_hoan_thanh: Carbon|null, quan_ly_id: int|null}
      */
     private function buildStatusAttributes(string $status, ?int $selectedManagerId, ?SuCo $existing = null): array
     {
@@ -236,24 +268,24 @@ class SuCoController extends Controller
 
         if ($status === 'Chua xu ly') {
             return [
-                'trang_thai'      => 'Chua xu ly',
+                'trang_thai' => 'Chua xu ly',
                 'ngay_hoan_thanh' => null,
-                'quan_ly_id'      => $selectedManagerId,
+                'quan_ly_id' => $selectedManagerId,
             ];
         }
 
         if ($status === 'Da hoan thanh') {
             return [
-                'trang_thai'      => 'Da hoan thanh',
+                'trang_thai' => 'Da hoan thanh',
                 'ngay_hoan_thanh' => $existing?->ngay_hoan_thanh ?? now(),
-                'quan_ly_id'      => $managerId,
+                'quan_ly_id' => $managerId,
             ];
         }
 
         return [
-            'trang_thai'      => $status,
+            'trang_thai' => $status,
             'ngay_hoan_thanh' => null,
-            'quan_ly_id'      => $managerId,
+            'quan_ly_id' => $managerId,
         ];
     }
 
@@ -273,7 +305,7 @@ class SuCoController extends Controller
     private function generateCode(): string
     {
         do {
-            $code = 'SC' . now()->format('ymd') . '-' . Str::upper(Str::random(4));
+            $code = 'SC'.now()->format('ymd').'-'.Str::upper(Str::random(4));
         } while (SuCo::where('ma_su_co', $code)->exists());
 
         return $code;

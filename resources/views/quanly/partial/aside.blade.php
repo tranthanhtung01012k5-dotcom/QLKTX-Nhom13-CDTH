@@ -21,6 +21,7 @@
         <path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17" />
         <path d="M3 21h18" />
         <circle cx="15" cy="12" r="1" />'],
+        ['label' => 'Tài sản, thiết bị', 'route' => 'quanly.assets.index', 'active' => 'quanly.assets.*', 'icon' => '<path d="M4 7h16v14H4zM8 7V4h8v3M8 12h8M8 16h5" />'],
         ],
         ],
         [
@@ -40,6 +41,12 @@
         'icon' => '
         <circle cx="12" cy="12" r="9" />
         <path d="m8 12.5 2.8 2.8L16 9.5" />'],
+        ['label' => 'Yêu cầu rời KTX', 'route' => 'quanly.leave-requests.index', 'active' => 'quanly.leave-requests.*',
+        'icon' => '
+        <path d="M10 17l5-5-5-5M15 12H3" />
+        <path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6" />'],
+        ['label' => 'Yêu cầu chuyển phòng', 'route' => 'quanly.room-transfers.index', 'active' => 'quanly.room-transfers.*', 'icon' => '<path d="M4 7h15M15 3l4 4-4 4M20 17H5m4-4-4 4 4 4" />'],
+        ['label' => 'Yêu cầu gia hạn', 'route' => 'quanly.extension-requests.index', 'active' => 'quanly.extension-requests.*', 'icon' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4m-3 8h4m-2-2v4"/>'],
         ],
         ],
         [
@@ -52,6 +59,7 @@
         'icon' => '
         <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
         <path d="M9 8h6M9 12h6" />'],
+        ['label' => 'Xác nhận tiền phạt', 'route' => 'quanly.fine-payments.index', 'active' => 'quanly.fine-payments.*', 'icon' => '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />'],
         ],
         ],
         [
@@ -65,6 +73,10 @@
         'icon' => '
         <path d="M12 3v18M7 21h10M5 7h14" />
         <path d="m5 7-3 7a3 3 0 0 0 6 0L5 7ZM19 7l-3 7a3 3 0 0 0 6 0l-3-7Z" />'],
+        ['label' => 'Thông báo của tôi', 'route' => 'quanly.notifications.index', 'active' => 'quanly.notifications.*',
+        'icon' => '
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
+        <path d="M10 20a2.2 2.2 0 0 0 4 0" />'],
         ['label' => 'Quản lý thông báo', 'route' => 'quanly.notices.index', 'active' => 'quanly.notices.*',
         'icon' => '
         <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
@@ -77,6 +89,7 @@
         ['label' => 'Thống kê & báo cáo', 'route' => 'quanly.reports.index', 'active' => 'quanly.reports.*',
         'icon' => '
         <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />'],
+        ['label' => 'Quản lý tài khoản', 'route' => 'quanly.accounts.index', 'active' => 'quanly.accounts.*', 'icon' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 11h5m-2.5-2.5v5"/>'],
         ['label' => 'Hồ sơ tài khoản', 'route' => 'quanly.profile.index', 'active' => 'quanly.profile.*',
         'icon' => '
         <path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3Z" />
@@ -86,6 +99,17 @@
         ];
 
         $dashboardActive = request()->routeIs('quanly.dashboard');
+        $currentManagerAccount = auth('tai_khoan')->user();
+        $isSuperManager = (bool) $currentManagerAccount?->isSuperManager();
+        $moduleByRoute = [
+            'buildings' => 'rooms', 'floors' => 'rooms', 'rooms' => 'rooms',
+            'assets' => 'assets', 'students' => 'students',
+            'registration-periods' => 'registrations', 'registrations' => 'registrations',
+            'leave-requests' => 'housing', 'room-transfers' => 'housing', 'extension-requests' => 'housing',
+            'meters' => 'finance', 'invoices' => 'finance', 'fine-payments' => 'finance',
+            'incidents' => 'incidents', 'violations' => 'discipline', 'notices' => 'notices',
+            'reports' => 'reports', 'accounts' => 'accounts',
+        ];
         @endphp
 
         <div class="nav-section">Tổng quan</div>
@@ -106,9 +130,21 @@
         </a>
 
         @foreach ($navGroups as $group)
+        @php
+            $visibleItems = collect($group['items'])->filter(function (array $item) use ($isSuperManager, $moduleByRoute, $managerPermissionValues): bool {
+                $routeParts = explode('.', substr($item['route'], strlen('quanly.')));
+                $module = $moduleByRoute[$routeParts[0] ?? ''] ?? null;
+                if ($isSuperManager || $module === null) {
+                    return true;
+                }
+
+                return (bool) $managerPermissionValues->get($module.'.view');
+            });
+        @endphp
+        @if ($visibleItems->isNotEmpty())
         <div class="nav-section">{{ $group['title'] }}</div>
 
-        @foreach ($group['items'] as $item)
+        @foreach ($visibleItems as $item)
         @php
             $isActive = request()->routeIs($item['active']);
         @endphp
@@ -120,8 +156,14 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $item['icon'] !!}</svg>
             </span>
             <span class="nav-text">{{ $item['label'] }}</span>
+            @if ($item['route'] === 'quanly.notifications.index' && ($unreadManagerNotificationsCount ?? 0) > 0)
+                <span class="nav-badge" aria-label="{{ $unreadManagerNotificationsCount }} thông báo chưa đọc">
+                    {{ $unreadManagerNotificationsCount > 99 ? '99+' : $unreadManagerNotificationsCount }}
+                </span>
+            @endif
         </a>
         @endforeach
+        @endif
         @endforeach
 
         @php
@@ -222,6 +264,22 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    #manager-sidebar .nav-badge {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #d93036;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1;
     }
 
     /* Ô icon */

@@ -47,6 +47,7 @@ class ViPhamKiLuatRequest extends FormRequest
             'muc_phat' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'ngay_vi_pham' => ['required', 'date'],
             'trang_thai' => ['required', 'string', Rule::in(array_keys(ViPhamKiLuat::TRANG_THAI))],
+            'ly_do_huy' => ['nullable', 'string', 'max:2000', Rule::requiredIf($this->input('trang_thai') === 'Da huy')],
         ];
     }
 
@@ -86,6 +87,7 @@ class ViPhamKiLuatRequest extends FormRequest
             'muc_phat' => 'Mức phạt',
             'ngay_vi_pham' => 'Ngày',
             'trang_thai' => 'Trạng thái',
+            'ly_do_huy' => 'Lý do hủy vi phạm',
         ];
     }
 

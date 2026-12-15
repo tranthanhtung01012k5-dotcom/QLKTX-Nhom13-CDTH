@@ -20,18 +20,18 @@ use Illuminate\Support\Facades\Storage;
 class InvoiceController extends StudentController
 {
     private const BO_LOC = [
-        'tat-ca'  => 'Tất cả',
+        'tat-ca' => 'Tất cả',
         'can-nop' => 'Cần thanh toán',
         'qua-han' => 'Quá hạn',
-        'cho'     => 'Chờ xác nhận',
-        'da-nop'  => 'Đã thanh toán',
+        'cho' => 'Chờ xác nhận',
+        'da-nop' => 'Đã thanh toán',
     ];
 
     public function index(Request $request): View
     {
         $sinhVien = $this->sinhVien();
-        $boLoc    = array_key_exists($request->query('loc'), self::BO_LOC) ? $request->query('loc') : 'tat-ca';
-        $tuKhoa   = trim((string) $request->query('q', ''));
+        $boLoc = array_key_exists($request->query('loc'), self::BO_LOC) ? $request->query('loc') : 'tat-ca';
+        $tuKhoa = trim((string) $request->query('q', ''));
 
         $query = $sinhVien->hoaDons();
 
@@ -39,31 +39,31 @@ class InvoiceController extends StudentController
             'can-nop' => $query->whereIn('trang_thai', HoaDon::TRANG_THAI_CAN_THANH_TOAN),
             'qua-han' => $query->whereIn('trang_thai', HoaDon::TRANG_THAI_CAN_THANH_TOAN)
                 ->whereDate('han_thanh_toan', '<', now()->toDateString()),
-            'cho'     => $query->where('trang_thai', 'Cho xac nhan'),
-            'da-nop'  => $query->where('trang_thai', 'Da thanh toan'),
-            default   => null,
+            'cho' => $query->where('trang_thai', 'Cho xac nhan'),
+            'da-nop' => $query->where('trang_thai', 'Da thanh toan'),
+            default => null,
         };
 
         if ($tuKhoa !== '') {
-            $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $tuKhoa) . '%';
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $tuKhoa).'%';
             $query->where(fn ($q) => $q->where('ma_hoa_don', 'like', $like)->orWhere('ky_thanh_toan', 'like', $like));
         }
 
         $hoaDons = $query->orderByDesc('ngay_phat_hanh')->orderByDesc('id')->paginate(8)->withQueryString();
 
         // Số liệu tổng quan (toàn bộ hóa đơn của sinh viên)
-        $tatCa      = $sinhVien->hoaDons()->get();
-        $canNop     = $tatCa->filter(fn (HoaDon $h) => $h->canThanhToan());
+        $tatCa = $sinhVien->hoaDons()->get();
+        $canNop = $tatCa->filter(fn (HoaDon $h) => $h->canThanhToan());
         $tongCanNop = $canNop->sum(fn (HoaDon $h) => $h->soTienPhaiNop());
-        $soQuaHan   = $canNop->filter(fn (HoaDon $h) => $h->quaHan())->count();
-        $soCho      = $tatCa->filter(fn (HoaDon $h) => $h->choXacNhan())->count();
-        $tongDaNop  = $tatCa->filter(fn (HoaDon $h) => $h->daThanhToan())->sum(fn (HoaDon $h) => $h->soTienPhaiNop());
+        $soQuaHan = $canNop->filter(fn (HoaDon $h) => $h->quaHan())->count();
+        $soCho = $tatCa->filter(fn (HoaDon $h) => $h->choXacNhan())->count();
+        $tongDaNop = $tatCa->filter(fn (HoaDon $h) => $h->daThanhToan())->sum(fn (HoaDon $h) => $h->soTienPhaiNop());
         $demBoLoc = [
-            'tat-ca'  => $tatCa->count(),
+            'tat-ca' => $tatCa->count(),
             'can-nop' => $canNop->count(),
             'qua-han' => $soQuaHan,
-            'cho'     => $soCho,
-            'da-nop'  => $tatCa->filter(fn (HoaDon $h) => $h->daThanhToan())->count(),
+            'cho' => $soCho,
+            'da-nop' => $tatCa->filter(fn (HoaDon $h) => $h->daThanhToan())->count(),
         ];
 
         // Chỉ số điện nước gần đây của phòng
@@ -83,7 +83,7 @@ class InvoiceController extends StudentController
     public function show(int $id): View
     {
         $sinhVien = $this->sinhVien();
-        $hoaDon   = $sinhVien->hoaDons()->with('phong.tang.toaNha')->findOrFail($id);
+        $hoaDon = $sinhVien->hoaDons()->with('phong.tang.toaNha')->findOrFail($id);
         $phuongThuc = ThanhToanRequest::PHUONG_THUC;
 
         return view('sinhvien.invoices.show', compact('sinhVien', 'hoaDon', 'phuongThuc'));
@@ -92,7 +92,7 @@ class InvoiceController extends StudentController
     public function pay(ThanhToanRequest $request, int $id): RedirectResponse
     {
         $sinhVien = $this->sinhVien();
-        $data     = $request->validated();
+        $data = $request->validated();
 
         $duongDan = null;
         if ($request->hasFile('anh_chung_tu')) {
@@ -109,12 +109,12 @@ class InvoiceController extends StudentController
             $anhCu = $hoaDon->anh_chung_tu;
 
             $hoaDon->update([
-                'trang_thai'      => 'Cho xac nhan',
-                'phuong_thuc'     => $data['phuong_thuc'],
-                'ma_giao_dich'    => $data['phuong_thuc'] === 'Tien mat' ? null : ($data['ma_giao_dich'] ?? null),
-                'so_tien'         => $hoaDon->soTienPhaiNop(),
+                'trang_thai' => 'Cho xac nhan',
+                'phuong_thuc' => $data['phuong_thuc'],
+                'ma_giao_dich' => $data['phuong_thuc'] === 'Tien mat' ? null : ($data['ma_giao_dich'] ?? null),
+                'so_tien' => $hoaDon->soTienPhaiNop(),
                 'ngay_thanh_toan' => now(),
-                'anh_chung_tu'    => $duongDan ?? $hoaDon->anh_chung_tu,
+                'anh_chung_tu' => $duongDan ?? $hoaDon->anh_chung_tu,
             ]);
 
             if ($duongDan && $anhCu && $anhCu !== $duongDan) {

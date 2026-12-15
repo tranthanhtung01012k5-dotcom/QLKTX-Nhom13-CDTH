@@ -2,104 +2,79 @@
 
 namespace App\Http\Controllers\Student;
 
-use App\Models\SinhVien;
-use Illuminate\Support\Facades\Auth;
-use App\Http\Controllers\Controller;
+use App\Models\ThongBao;
 use Illuminate\Contracts\View\View;
 
-class SinhVienController extends Controller
+class SinhVienController extends BaseStudentController
 {
-    /**
-     * Lấy thông tin sinh viên đang đăng nhập.
-     */
-    private function getSinhVien(): SinhVien
-    {
-        // Lấy tài khoản đang đăng nhập
-        $taiKhoan = Auth::guard('tai_khoan')->user();
-
-        if (!$taiKhoan) {
-            abort(401, 'Bạn chưa đăng nhập.');
-        }
-
-        // Lấy sinh viên và toàn bộ thông tin phòng, tầng, tòa nhà
-        $sinhVien = SinhVien::with([
-            'phong.tang.toaNha'
-        ])->find($taiKhoan->nguoi_dung_id);
-
-        if (!$sinhVien) {
-            abort(403, 'Tài khoản này không thuộc sinh viên.');
-        }
-
-        return $sinhVien;
-    }
-
-    /**
-     * Trang tổng quan sinh viên.
-     */
     public function dashboard(): View
     {
-        $sinhVien = $this->getSinhVien();
+        $sinhVien = $this->sinhVien();
 
-        return view('sinhvien.dashboard', compact('sinhVien'));
-    }
+        $applicationStatuses = ['Cho duyet', 'Chờ xét duyệt', 'Cho xet duyet'];
+        $unpaidStatuses = ['Chua thanh toan', 'Chưa thanh toán'];
 
-    /**
-     * Quản lý phòng ở.
-     */
-    public function rooms(): View
-    {
-        $sinhVien = $this->getSinhVien();
+        $pendingApplicationsCount = $sinhVien->donDangKys()
+            ->whereIn('trang_thai_duyet', $applicationStatuses)
+            ->count();
 
-        return view('sinhvien.rooms.index', compact('sinhVien'));
-    }
+        $unpaidInvoicesCount = $sinhVien->hoaDons()
+            ->whereIn('trang_thai', $unpaidStatuses)
+            ->count();
 
-    /**
-     * Quản lý hóa đơn.
-     */
-    public function invoices(): View
-    {
-        $sinhVien = $this->getSinhVien();
+        $openIncidentsCount = $sinhVien->suCos()
+            ->whereNull('ngay_hoan_thanh')
+            ->count();
 
-        return view('sinhvien.invoices.index', compact('sinhVien'));
-    }
+        $unreadNotificationsCount = ThongBao::query()
+            ->choSinhVien((int) $sinhVien->id)
+            ->leftJoin('thong_bao_da_doc', function ($join) use ($sinhVien): void {
+                $join->on('thong_bao_da_doc.thong_bao_id', '=', 'thong_bao.id')
+                    ->where('thong_bao_da_doc.sinh_vien_id', '=', $sinhVien->id);
+            })
+            ->whereNull('thong_bao_da_doc.id')
+            ->count('thong_bao.id');
 
-    /**
-     * Quản lý sự cố.
-     */
-    public function incidents(): View
-    {
-        $sinhVien = $this->getSinhVien();
+        $recentInvoices = $sinhVien->hoaDons()
+            ->latest('ngay_phat_hanh')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
 
-        return view('sinhvien.incidents.index', compact('sinhVien'));
-    }
+        $recentIncidents = $sinhVien->suCos()
+            ->latest('ngay_bao_cao')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
 
-    /**
-     * Danh sách thông báo.
-     */
-    public function notifications(): View
-    {
-        $sinhVien = $this->getSinhVien();
+        $recentApplications = $sinhVien->donDangKys()
+            ->with('dotDangKy')
+            ->latest('ngay_nop')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
 
-        return view('sinhvien.notifications.index', compact('sinhVien'));
-    }
+        $recentNotifications = ThongBao::choSinhVien((int) $sinhVien->id)
+            ->leftJoin('thong_bao_da_doc', function ($join) use ($sinhVien): void {
+                $join->on('thong_bao_da_doc.thong_bao_id', '=', 'thong_bao.id')
+                    ->where('thong_bao_da_doc.sinh_vien_id', '=', $sinhVien->id);
+            })
+            ->select('thong_bao.*', 'thong_bao_da_doc.doc_luc')
+            ->latest('thong_bao.ngay_tao')
+            ->orderByDesc('thong_bao.id')
+            ->limit(4)
+            ->get();
 
-    /**
-     * Thông tin kỷ luật.
-     */
-    public function discipline(): View
-    {
-        $sinhVien = $this->getSinhVien();
-
-        return view('sinhvien.discipline.index', compact('sinhVien'));
-    }
-
-    /**
-     * Hồ sơ sinh viên.
-     */
-    public function profile(): View
-    {
-        $sinhVien = $this->getSinhVien();
-
-        return view('sinhvien.profile.index', compact('sinhVien'));
+        return view('sinhvien.dashboard', compact(
+            'sinhVien',
+            'pendingApplicationsCount',
+            'unpaidInvoicesCount',
+            'openIncidentsCount',
+            'unreadNotificationsCount',
+            'recentInvoices',
+            'recentIncidents',
+            'recentApplications',
+            'recentNotifications',
+        ));
     }
 }

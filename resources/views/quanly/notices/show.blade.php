@@ -58,6 +58,12 @@
             <strong>{{ $thongBao->toaNha->ten_toa }}</strong>
         </div>
         @endif
+        @if ($thongBao->phong)
+        <div class="detail-item">
+            <span>Phòng nhận</span>
+            <strong>{{ $thongBao->phong->ma_phong }} · {{ $thongBao->phong->ten_phong }}</strong>
+        </div>
+        @endif
         @if ($thongBao->sinhVien)
         <div class="detail-item">
             <span>Sinh viên nhận</span>

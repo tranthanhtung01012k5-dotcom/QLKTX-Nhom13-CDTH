@@ -1,116 +1,128 @@
 @extends('layoutmaster.layoutSinhVien')
 
-@section('title', 'Hóa đơn & thanh toán | Cổng sinh viên KTX')
-@section('student-subtitle', 'Hóa đơn & thanh toán')
+@section('title', 'Hóa đơn và thanh toán | Cổng sinh viên KTX')
+@section('student-subtitle', 'Hóa đơn')
 
 @section('content')
-<header class="page-header ph">
-    <div>
-        <h1>Hóa đơn & thanh toán</h1>
-        <p class="mu">Theo dõi các khoản phí và lịch sử thanh toán.</p>
-    </div>
-</header>
-
-@include('sinhvien.partial.common')
-
-<div class="g4">
-    <div class="c">
-        <span class="ico">💰</span>
-        <div class="stat-sub">Cần thanh toán</div>
-        <div class="big">@vnd($tongCanNop)</div>
-        <div class="stat-sub">{{ $demBoLoc['can-nop'] }} hóa đơn</div>
-    </div>
-    <div class="c">
-        <span class="ico">🚨</span>
-        <div class="stat-sub">Quá hạn</div>
-        <div class="big" @if ($soQuaHan > 0) style="color:var(--bad)" @endif>{{ $soQuaHan }}</div>
-        <div class="stat-sub">{{ $soQuaHan > 0 ? 'Hãy thanh toán sớm để tránh bị xử lý' : 'Không có hóa đơn quá hạn' }}</div>
-    </div>
-    <div class="c">
-        <span class="ico">⏳</span>
-        <div class="stat-sub">Chờ xác nhận</div>
-        <div class="big">{{ $soCho }}</div>
-        <div class="stat-sub">Ban quản lý đang kiểm tra</div>
-    </div>
-    <div class="c">
-        <span class="ico">✅</span>
-        <div class="stat-sub">Đã thanh toán</div>
-        <div class="big">@vnd($tongDaNop)</div>
-        <div class="stat-sub">{{ $demBoLoc['da-nop'] }} hóa đơn</div>
-    </div>
-</div>
-
-<section class="c">
-    <form method="GET" action="{{ route('sinhvien.invoices.index') }}" class="fb">
-        <input type="hidden" name="loc" value="{{ $boLoc }}">
-        <input type="search" name="q" value="{{ $tuKhoa }}" placeholder="Tìm theo mã hóa đơn hoặc kỳ thanh toán (vd: 11/2026)" aria-label="Tìm hóa đơn">
-        <button class="b" type="submit">Tìm</button>
-        @if ($tuKhoa !== '')<a class="b q" href="{{ route('sinhvien.invoices.index', ['loc' => $boLoc]) }}">Xóa tìm</a>@endif
-    </form>
-
-    <div class="chips">
-        @foreach ($boLocNhan as $key => $nhan)
-            <a class="chip {{ $boLoc === $key ? 'on' : '' }}" href="{{ route('sinhvien.invoices.index', array_filter(['loc' => $key, 'q' => $tuKhoa])) }}">
-                {{ $nhan }} <small>({{ $demBoLoc[$key] }})</small>
-            </a>
-        @endforeach
-    </div>
-
-    @forelse ($hoaDons as $hd)
-        <div class="rw">
-            <span class="ic">🧾</span>
-            <span class="g1">
-                <b>Hóa đơn kỳ {{ $hd->ky_thanh_toan ?: '—' }}</b>
-                <small>{{ $hd->ma_hoa_don }} · phát hành @ngay($hd->ngay_phat_hanh) · hạn nộp @ngay($hd->han_thanh_toan)</small>
-            </span>
-            <span class="am">@vnd($hd->soTienPhaiNop())</span>
-            @trangthai('hoadon', $hd->trangThaiHienThi())
-            <a class="b q s" href="{{ route('sinhvien.invoices.show', $hd->id) }}">Chi tiết</a>
-            @if ($hd->canThanhToan())
-                <a class="b y s" href="{{ route('sinhvien.invoices.show', $hd->id) }}#thanh-toan">Thanh toán</a>
-            @endif
+    @include('sinhvien.partial.common')
+    <header class="ph page-header">
+        <div>
+            <h1>Hóa đơn và thanh toán</h1>
+            <p class="mu">Tra cứu tiền phòng, điện nước, công nợ và gửi thông tin thanh toán.</p>
         </div>
-    @empty
-        <div class="em"><span>🧾</span>Không có hóa đơn nào{{ $boLoc !== 'tat-ca' || $tuKhoa !== '' ? ' phù hợp với bộ lọc.' : '.' }}</div>
-    @endforelse
+    </header>
 
-    {{ $hoaDons->links('sinhvien.partial.pagination') }}
-</section>
+    <section class="g4" aria-label="Tình hình hóa đơn">
+        <article class="c">
+            <span class="ico">💳</span>
+            <div class="stat-sub">Cần thanh toán</div>
+            <div class="big">@vnd($hoaDonStatistics['unpaidAmount'])</div>
+            <small>{{ number_format($hoaDonStatistics['unpaid']) }} hóa đơn</small>
+        </article>
+        <article class="c">
+            <span class="ico">⏳</span>
+            <div class="stat-sub">Chờ xác nhận</div>
+            <div class="big">{{ number_format($hoaDonStatistics['pending']) }}</div>
+            <small>Ban quản lý đang đối soát</small>
+        </article>
+        <article class="c">
+            <span class="ico">✅</span>
+            <div class="stat-sub">Đã thanh toán</div>
+            <div class="big">{{ number_format($hoaDonStatistics['paid']) }}</div>
+            <small>Hóa đơn đã được xác nhận</small>
+        </article>
+        <article class="c">
+            <span class="ico">📄</span>
+            <div class="stat-sub">Hóa đơn gần nhất</div>
+            <div class="big" style="font-size:20px">{{ $hoaDons->first()?->ky_thanh_toan ?? '—' }}</div>
+            <small>Hiển thị {{ $hoaDons->count() }} hóa đơn trong trang này</small>
+        </article>
+    </section>
 
-<section class="c">
-    <h2>Chỉ số điện nước của phòng</h2>
-    @if (! $sinhVien->phong_id)
-        <div class="em" style="padding:18px"><span>ℹ️</span>Bạn chưa được xếp phòng nên chưa có chỉ số điện nước.</div>
-    @else
-        @if ($donGia->isNotEmpty())
-            <small>
-                Đơn giá hiện hành:
-                @if ($donGia->has('GT_DIEN')) điện @vnd($donGia['GT_DIEN']->don_gia)/kWh @endif
-                @if ($donGia->has('GT_DIEN') && $donGia->has('GT_NUOC')) · @endif
-                @if ($donGia->has('GT_NUOC')) nước @vnd($donGia['GT_NUOC']->don_gia)/m³ @endif
-            </small>
-        @endif
-        @forelse ($chiSo as $cs)
-            <div class="rw" style="margin-top:10px">
-                <span class="ic">📟</span>
-                <span class="g1"><b>Ghi ngày @ngay($cs->ngay_ghi)</b><small>{{ $cs->ma_chi_so }}</small></span>
-                <span class="g1"><small>⚡ Điện</small><b>{{ $cs->chi_so_dien_cu }} → {{ $cs->chi_so_dien_moi }} ({{ $cs->soDienTieuThu() }} kWh)</b></span>
-                <span class="g1"><small>💧 Nước</small><b>{{ $cs->chi_so_nuoc_cu }} → {{ $cs->chi_so_nuoc_moi }} ({{ $cs->soNuocTieuThu() }} m³)</b></span>
+    @forelse ($hoaDons as $hoaDon)
+        @php
+            $daThanhToan = in_array($hoaDon->trang_thai, ['Da thanh toan', 'Đã thanh toán'], true);
+            $dangChoXacNhan = in_array($hoaDon->trang_thai, ['Cho xac nhan', 'Chờ xác nhận'], true);
+            $biTuChoi = in_array($hoaDon->trang_thai, ['Tu choi', 'Từ chối'], true);
+        @endphp
+        <article class="c">
+            <div class="ph">
+                <div>
+                    <h2><a href="{{ route('sinhvien.invoices.show', $hoaDon) }}">{{ $hoaDon->ky_thanh_toan ?? 'Kỳ chưa xác định' }}</a></h2>
+                    <small>{{ $hoaDon->ma_hoa_don }} · Phát hành {{ $hoaDon->ngay_phat_hanh?->format('d/m/Y') ?? '—' }}</small>
+                </div>
+                <span class="pl {{ $daThanhToan ? 'g' : ($dangChoXacNhan ? 'a' : ($biTuChoi ? 'r' : '')) }}">{{ $hoaDon->trang_thai }}</span>
             </div>
-        @empty
-            <div class="em" style="padding:18px"><span>📟</span>Chưa có chỉ số điện nước nào được ghi cho phòng của bạn.</div>
-        @endforelse
-    @endif
-</section>
-@endsection
-    @yield('page-actions')
-</header>
-
-{-- Khung nội dung: bổ sung truy vấn, biểu mẫu và component Blade tại đây. --}
-<section class="student-placeholder">
-    <div>
-        <strong>Khu vực xây dựng chức năng: Hóa đơn & thanh toán</strong>
-        <span>Thêm giao diện và dữ liệu của chức năng này tại đây.</span>
-    </div>
-</section>
+            <dl class="kv">
+                <div><dt>Tiền phòng</dt><dd>{{ number_format((float) $hoaDon->tien_phong, 0, ',', '.') }} đ</dd></div>
+                <div><dt>Tiền điện</dt><dd>{{ number_format((float) $hoaDon->tien_dien, 0, ',', '.') }} đ</dd></div>
+                <div><dt>Tiền nước</dt><dd>{{ number_format((float) $hoaDon->tien_nuoc, 0, ',', '.') }} đ</dd></div>
+                <div><dt>Tổng phải trả</dt><dd>{{ number_format($hoaDon->soTienPhaiNop(), 0, ',', '.') }} đ</dd></div>
+                <div><dt>Hạn thanh toán</dt><dd>{{ $hoaDon->han_thanh_toan?->format('d/m/Y') ?? 'Chưa xác định' }}</dd></div>
+                @if ($hoaDon->ngay_thanh_toan)
+                    <div><dt>Gửi thanh toán lúc</dt><dd>{{ $hoaDon->ngay_thanh_toan->format('d/m/Y H:i') }}</dd></div>
+                @endif
+                @if ($hoaDon->phuong_thuc)
+                    <div><dt>Hình thức</dt><dd>{{ $hoaDon->phuong_thuc }}</dd></div>
+                @endif
+                @if ($hoaDon->ma_giao_dich)
+                    <div><dt>Mã giao dịch</dt><dd>{{ $hoaDon->ma_giao_dich }}</dd></div>
+                @endif
+            </dl>
+            @if ($hoaDon->anh_chung_tu)
+                <p><a href="{{ route('sinhvien.files.show', ['loai' => 'hoa-don', 'id' => $hoaDon->id]) }}" target="_blank" rel="noopener">Xem chứng từ đã gửi</a></p>
+            @endif
+            @if ($hoaDon->thanhToans->isNotEmpty())
+                <details><summary>Lịch sử các lần nộp ({{ $hoaDon->thanhToans->count() }})</summary>
+                    @foreach ($hoaDon->thanhToans as $payment)
+                        <p><strong>{{ $payment->ma_thanh_toan }}</strong> · {{ number_format((float) $payment->so_tien, 0, ',', '.') }} đ · {{ $payment->trang_thai }} · {{ $payment->ngay_nop?->format('d/m/Y H:i') ?? '—' }}
+                            @if ($payment->chung_tu) · <a href="{{ route('sinhvien.files.show', ['loai' => 'hoa-don-thanh-toan', 'id' => $payment->id]) }}" target="_blank" rel="noopener">Chứng từ</a>@endif
+                            @if ($payment->ghi_chu_xac_nhan) · {{ $payment->ghi_chu_xac_nhan }}@endif
+                        </p>
+                    @endforeach
+                </details>
+            @endif
+            @if ($biTuChoi)
+                <div class="c" style="margin:12px 0;padding:12px;border-color:var(--er);background:var(--erb)">
+                    <strong>Thanh toán chưa được chấp nhận</strong>
+                    <p style="margin:6px 0 0">Lý do: {{ $hoaDon->ghi_chu_xac_nhan ?: 'Ban quản lý yêu cầu bạn gửi lại thông tin thanh toán.' }}</p>
+                </div>
+            @endif
+            @if ($daThanhToan)
+                <p class="mu">Hóa đơn đã được xác nhận thanh toán.</p>
+            @elseif ($dangChoXacNhan)
+                <p class="mu">Ban quản lý đang đối soát thông tin thanh toán của bạn.</p>
+            @else
+                <form method="POST" action="{{ route('sinhvien.invoices.payment.store', $hoaDon) }}" enctype="multipart/form-data" data-once>
+                    @csrf
+                    @error('hoa_don')<div class="err">{{ $message }}</div>@enderror
+                    <div class="fg">
+                        <label><span class="req">Hình thức thanh toán</span>
+                            <select name="phuong_thuc" required>
+                                <option value="">Chọn hình thức</option>
+                                <option value="Chuyển khoản" @selected(old('phuong_thuc') === 'Chuyển khoản')>Chuyển khoản</option>
+                                <option value="Ví điện tử" @selected(old('phuong_thuc') === 'Ví điện tử')>Ví điện tử</option>
+                                <option value="Nộp trực tiếp" @selected(old('phuong_thuc') === 'Nộp trực tiếp')>Nộp trực tiếp tại Ban quản lý</option>
+                            </select>
+                            @error('phuong_thuc')<div class="err">{{ $message }}</div>@enderror
+                        </label>
+                        <label>Mã giao dịch (nếu có)
+                            <input name="ma_giao_dich" maxlength="100" value="{{ old('ma_giao_dich') }}">
+                            @error('ma_giao_dich')<div class="err">{{ $message }}</div>@enderror
+                        </label>
+                        <label>Ảnh/PDF chứng từ chuyển khoản
+                            <input type="file" name="anh_chung_tu" accept=".jpg,.jpeg,.png,.pdf" data-preview="payment-proof-preview-{{ $hoaDon->id }}">
+                            @error('anh_chung_tu')<div class="err">{{ $message }}</div>@enderror
+                            <div id="payment-proof-preview-{{ $hoaDon->id }}" class="pv" aria-live="polite"></div>
+                        </label>
+                    </div>
+                    <small>Chuyển khoản và ví điện tử cần đính kèm biên lai. Hệ thống lưu yêu cầu để Ban quản lý đối soát thủ công.</small>
+                    <div style="margin-top:12px"><button class="b" type="submit">{{ $biTuChoi ? 'Gửi lại thông tin thanh toán' : 'Gửi xác nhận thanh toán' }}</button></div>
+                </form>
+            @endif
+        </article>
+    @empty
+        <section class="c em"><span>💳</span>Chưa có hóa đơn nào được phát hành cho tài khoản của bạn.</section>
+    @endforelse
+    {{ $hoaDons->links('sinhvien.partial.pagination') }}
 @endsection

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\HoaDon;
 use App\Models\SinhVien;
 use App\Models\SuCo;
+use App\Models\TaiKhoan;
 use App\Models\ThongBao;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -12,6 +13,7 @@ use Illuminate\Pagination\Paginator;
 // Models
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 // use Nette\Utils\Paginator;
@@ -60,60 +62,58 @@ class AppServiceProvider extends ServiceProvider
             fn ($expression) => "<?php echo \\App\\Support\\TrangThai::pill({$expression}); ?>"
         );
 
-        // Sinh viên sidebar badges
-        View::composer('sinhvien.partial.aside', function ($view) {
-
+        // Student portal badges
+        View::composer('layoutmaster.layoutSinhVien', function ($view): void {
             $badge = [
                 'hoaDon' => 0,
                 'thongBao' => 0,
                 'suCo' => 0,
             ];
+            $sinhVien = null;
 
             $taiKhoan = Auth::guard('tai_khoan')->user();
 
-            if ($taiKhoan && (int) $taiKhoan->vai_tro === 2) {
+            if ($taiKhoan && (int) $taiKhoan->vai_tro === 2 && $taiKhoan->nguoi_dung_id) {
+                $idSinhVien = (int) $taiKhoan->nguoi_dung_id;
+                $sinhVien = SinhVien::query()->with('phong')->find($idSinhVien);
 
-                $idSinhVien = $taiKhoan->nguoi_dung_id;
-
-                if (SinhVien::whereKey($idSinhVien)->exists()) {
-
-                    $badge['hoaDon'] = HoaDon::where(
-                        'sinh_vien_id',
-                        $idSinhVien
-                    )
-                        ->whereIn(
-                            'trang_thai',
-                            HoaDon::TRANG_THAI_CAN_THANH_TOAN
-                        )
+                if ($sinhVien) {
+                    $badge['hoaDon'] = HoaDon::where('sinh_vien_id', $idSinhVien)
+                        ->whereIn('trang_thai', HoaDon::TRANG_THAI_CAN_THANH_TOAN)
                         ->count();
 
-                    $badge['suCo'] = SuCo::where(
-                        'sinh_vien_id',
-                        $idSinhVien
-                    )
+                    $badge['suCo'] = SuCo::where('sinh_vien_id', $idSinhVien)
                         ->whereNull('ngay_hoan_thanh')
                         ->count();
 
-                    $badge['thongBao'] = ThongBao::choSinhVien()
-                        ->where(function ($query) {
-                            $query->where(
-                                'ngay_tao',
-                                '>=',
-                                now()->subDays(7)
-                            )->orWhere(function ($query2) {
-                                $query2->whereNull('ngay_tao')
-                                    ->where(
-                                        'created_at',
-                                        '>=',
-                                        now()->subDays(7)
-                                    );
-                            });
+                    $badge['thongBao'] = ThongBao::choSinhVien($idSinhVien)
+                        ->leftJoin('thong_bao_da_doc', function ($join) use ($idSinhVien): void {
+                            $join->on('thong_bao_da_doc.thong_bao_id', '=', 'thong_bao.id')
+                                ->where('thong_bao_da_doc.sinh_vien_id', '=', $idSinhVien);
                         })
-                        ->count();
+                        ->whereNull('thong_bao_da_doc.id')
+                        ->count('thong_bao.id');
                 }
             }
 
-            $view->with('badge', $badge);
+            $view->with('sinhVien', $sinhVien)
+                ->with('badge', $badge)
+                ->with('unreadNotificationsCount', $badge['thongBao']);
+        });
+
+        View::composer(['quanly.partial.header', 'quanly.partial.aside'], function ($view): void {
+            $taiKhoan = Auth::guard('tai_khoan')->user();
+            $unreadManagerNotificationsCount = $taiKhoan && (int) $taiKhoan->vai_tro === 1
+                ? $taiKhoan->unreadNotifications()->count()
+                : 0;
+            $managerPermissionValues = $taiKhoan instanceof TaiKhoan && ! $taiKhoan->isSuperManager()
+                ? DB::table('tai_khoan_quyen')
+                    ->where('tai_khoan_id', $taiKhoan->id)
+                    ->pluck('duoc_phep', 'ma_quyen')
+                : collect();
+
+            $view->with('unreadManagerNotificationsCount', $unreadManagerNotificationsCount)
+                ->with('managerPermissionValues', $managerPermissionValues);
         });
 
         Paginator::defaultView('quanly.partials.pagination');

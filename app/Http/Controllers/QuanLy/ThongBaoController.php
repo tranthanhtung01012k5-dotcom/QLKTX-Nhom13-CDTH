@@ -4,6 +4,7 @@ namespace App\Http\Controllers\QuanLy;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\QuanLy\ThongBaoRequest;
+use App\Models\Phong;
 use App\Models\QuanLy;
 use App\Models\SinhVien;
 use App\Models\ThongBao;
@@ -33,7 +34,7 @@ class ThongBaoController extends Controller
             $sort = '';
         }
 
-        $query = ThongBao::query()->with(['quanLy', 'toaNha', 'sinhVien.phong.tang.toaNha']);
+        $query = ThongBao::query()->with(['quanLy', 'toaNha', 'phong', 'sinhVien.phong.tang.toaNha']);
 
         if ($q !== '') {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
@@ -51,6 +52,7 @@ class ThongBaoController extends Controller
                         $buildingQuery->where('ten_toa', 'like', $like)
                             ->orWhere('ma_toa', 'like', $like);
                     })
+                    ->orWhereHas('phong', fn ($roomQuery) => $roomQuery->where('ma_phong', 'like', $like)->orWhere('ten_phong', 'like', $like))
                     ->orWhereHas('sinhVien', function ($studentQuery) use ($like): void {
                         $studentQuery->where('ho_va_ten', 'like', $like)
                             ->orWhere('ma_sinh_vien', 'like', $like);
@@ -91,6 +93,7 @@ class ThongBaoController extends Controller
         $thongBaos = $query->paginate(10)->withQueryString();
         $trangThaiList = ThongBao::TRANG_THAI;
         $toaNhaList = ToaNha::query()->orderBy('ten_toa')->get(['id', 'ma_toa', 'ten_toa']);
+        $phongList = Phong::query()->with('tang.toaNha')->orderBy('ma_phong')->get(['id', 'ma_phong', 'ten_phong', 'tang_id']);
         $selectedSinhVien = old('sinh_vien_id')
             ? SinhVien::query()->with('phong.tang.toaNha')->find((int) old('sinh_vien_id'))
             : null;
@@ -102,6 +105,7 @@ class ThongBaoController extends Controller
             'sort',
             'dir',
             'trangThaiList',
+            'phongList',
             'toaNhaList',
             'selectedSinhVien'
         ));
@@ -110,11 +114,12 @@ class ThongBaoController extends Controller
     public function create(): View
     {
         $toaNhaList = ToaNha::query()->orderBy('ten_toa')->get(['id', 'ma_toa', 'ten_toa']);
+        $phongList = Phong::query()->with('tang.toaNha')->orderBy('ma_phong')->get(['id', 'ma_phong', 'ten_phong', 'tang_id']);
         $selectedSinhVien = old('sinh_vien_id')
             ? SinhVien::query()->with('phong.tang.toaNha')->find((int) old('sinh_vien_id'))
             : null;
 
-        return view('quanly.notices.create', compact('toaNhaList', 'selectedSinhVien'));
+        return view('quanly.notices.create', compact('toaNhaList', 'phongList', 'selectedSinhVien'));
     }
 
     public function store(ThongBaoRequest $request): RedirectResponse
@@ -129,6 +134,7 @@ class ThongBaoController extends Controller
             'noi_dung' => $noiDung !== '' ? $noiDung : $tieuDe,
             'doi_tuong_nhan' => trim($data['doi_tuong_nhan']),
             'toa_nha_id' => $data['doi_tuong_nhan'] === 'Theo toa nha' ? (int) $data['toa_nha_id'] : null,
+            'phong_id' => $data['doi_tuong_nhan'] === 'Theo phong' ? (int) $data['phong_id'] : null,
             'sinh_vien_id' => $data['doi_tuong_nhan'] === 'Sinh vien chi dinh' ? (int) $data['sinh_vien_id'] : null,
             'ngay_tao' => $data['ngay_tao'],
             'trang_thai' => $data['trang_thai'],
@@ -142,15 +148,16 @@ class ThongBaoController extends Controller
 
     public function show(ThongBao $thong_bao): View
     {
-        $thong_bao->load(['quanLy', 'toaNha', 'sinhVien.phong']);
+        $thong_bao->load(['quanLy', 'toaNha', 'phong', 'sinhVien.phong']);
 
         return view('quanly.notices.show', ['thongBao' => $thong_bao]);
     }
 
     public function edit(ThongBao $thong_bao): View
     {
-        $thong_bao->load(['quanLy', 'toaNha', 'sinhVien.phong.tang.toaNha']);
+        $thong_bao->load(['quanLy', 'toaNha', 'phong', 'sinhVien.phong.tang.toaNha']);
         $toaNhaList = ToaNha::query()->orderBy('ten_toa')->get(['id', 'ma_toa', 'ten_toa']);
+        $phongList = Phong::query()->with('tang.toaNha')->orderBy('ma_phong')->get(['id', 'ma_phong', 'ten_phong', 'tang_id']);
         $selectedSinhVien = old('sinh_vien_id')
             ? SinhVien::query()->with('phong.tang.toaNha')->find((int) old('sinh_vien_id'))
             : $thong_bao->sinhVien;
@@ -158,6 +165,7 @@ class ThongBaoController extends Controller
         return view('quanly.notices.edit', [
             'thongBao' => $thong_bao,
             'toaNhaList' => $toaNhaList,
+            'phongList' => $phongList,
             'selectedSinhVien' => $selectedSinhVien,
         ]);
     }
@@ -173,6 +181,7 @@ class ThongBaoController extends Controller
             'noi_dung' => $noiDung !== '' ? $noiDung : $tieuDe,
             'doi_tuong_nhan' => trim($data['doi_tuong_nhan']),
             'toa_nha_id' => $data['doi_tuong_nhan'] === 'Theo toa nha' ? (int) $data['toa_nha_id'] : null,
+            'phong_id' => $data['doi_tuong_nhan'] === 'Theo phong' ? (int) $data['phong_id'] : null,
             'sinh_vien_id' => $data['doi_tuong_nhan'] === 'Sinh vien chi dinh' ? (int) $data['sinh_vien_id'] : null,
             'ngay_tao' => $data['ngay_tao'],
             'trang_thai' => $data['trang_thai'],
