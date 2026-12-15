@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Build, Lint & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt PHP 8.5 và Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache thư viện Composer
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Cài đặt thư viện PHP
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Cài đặt Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build tài nguyên frontend (Vite)
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Chuẩn bị file .env kiểm thử
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan config:clear
+
+      - name: Kiểm tra chuẩn code (Laravel Pint)
+        run: php vendor/bin/pint --test app/Models app/Support app/Http/Controllers/QuanLy app/Http/Controllers/Student app/Http/Middleware/EnsureQuanLyPermission.php tests
+
+      - name: Chạy Unit Test và Feature Test
+        run: php artisan test --compact
