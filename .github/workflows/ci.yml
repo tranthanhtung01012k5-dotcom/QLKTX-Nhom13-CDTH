@@ -2,10 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, "feature/**", test]
   pull_request:
-    branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ci:
@@ -38,10 +40,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
 
       - name: Build tài nguyên frontend (Vite)
         run: |
-          npm install --no-audit --no-fund
+          npm ci
           npm run build
 
       - name: Chuẩn bị file .env kiểm thử
