@@ -40,11 +40,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Build tài nguyên frontend (Vite)
         run: |
-          npm ci
+          npm install --no-audit --no-fund
           npm run build
 
       - name: Chuẩn bị file .env kiểm thử
