@@ -7,6 +7,8 @@ use App\Models\QuanLy;
 use App\Models\SinhVien;
 use App\Models\SuCo;
 use App\Models\TaiKhoan;
+use App\Models\Tang;
+use App\Models\ToaNha;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -22,13 +24,22 @@ class QuanLySuCoTest extends TestCase
 
     private Phong $roomB;
 
+    private ToaNha $buildingA;
+
+    private Tang $floorA;
+
     protected function setUp(): void
     {
         parent::setUp();
 
+        Schema::dropIfExists('notifications');
+        Schema::dropIfExists('tai_khoan_quyen');
+        Schema::dropIfExists('lich_su_su_co');
         Schema::dropIfExists('su_co');
         Schema::dropIfExists('sinh_vien');
         Schema::dropIfExists('phong');
+        Schema::dropIfExists('tang');
+        Schema::dropIfExists('toa_nha');
         Schema::dropIfExists('quan_ly');
         Schema::dropIfExists('tai_khoan');
 
@@ -41,6 +52,24 @@ class QuanLySuCoTest extends TestCase
             $table->unsignedTinyInteger('vai_tro')->default(2);
             $table->unsignedTinyInteger('trang_thai')->default(1);
             $table->rememberToken();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('tai_khoan_quyen', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('tai_khoan_id');
+            $table->string('ma_quyen', 100);
+            $table->boolean('duoc_phep')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
 
@@ -48,6 +77,24 @@ class QuanLySuCoTest extends TestCase
             $table->id();
             $table->string('ma_quan_ly')->unique();
             $table->string('ho_ten');
+            $table->timestamps();
+        });
+
+        Schema::create('toa_nha', function (Blueprint $table) {
+            $table->id();
+            $table->string('ma_toa')->unique();
+            $table->string('ten_toa');
+            $table->unsignedInteger('so_tang')->default(1);
+            $table->string('trang_thai')->default('Dang hoat dong');
+            $table->timestamps();
+        });
+
+        Schema::create('tang', function (Blueprint $table) {
+            $table->id();
+            $table->string('ma_tang')->unique();
+            $table->string('ten_tang');
+            $table->string('trang_thai')->default('Dang hoat dong');
+            $table->unsignedBigInteger('toa_nha_id')->nullable();
             $table->timestamps();
         });
 
@@ -69,6 +116,7 @@ class QuanLySuCoTest extends TestCase
             $table->string('ma_sinh_vien')->unique();
             $table->string('ho_va_ten');
             $table->unsignedBigInteger('phong_id')->nullable();
+            $table->softDeletes();
             $table->timestamps();
         });
 
@@ -90,27 +138,51 @@ class QuanLySuCoTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('lich_su_su_co', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('su_co_id');
+            $table->unsignedBigInteger('quan_ly_id')->nullable();
+            $table->string('trang_thai_cu', 50)->nullable();
+            $table->string('trang_thai_moi', 50)->nullable();
+            $table->text('ghi_chu')->nullable();
+            $table->timestamps();
+        });
+
         $this->manager = QuanLy::forceCreate([
             'ma_quan_ly' => 'QL001',
-            'ho_ten'     => 'Trần Minh Quân',
+            'ho_ten' => 'Trần Minh Quân',
         ]);
 
         $this->managerAccount = TaiKhoan::forceCreate([
+            'ma_tai_khoan' => 'TK_QL01',
             'ten_dang_nhap' => 'admin_ktx',
-            'mat_khau'      => Hash::make('123456'),
+            'mat_khau' => Hash::make('123456'),
             'nguoi_dung_id' => $this->manager->id,
-            'vai_tro'       => 1,
-            'trang_thai'    => 1,
+            'vai_tro' => 1,
+            'trang_thai' => 1,
+        ]);
+
+        $this->buildingA = ToaNha::create([
+            'ma_toa' => 'TOA_A',
+            'ten_toa' => 'Tòa A',
+        ]);
+
+        $this->floorA = Tang::create([
+            'ma_tang' => 'TANG_1',
+            'ten_tang' => 'Tầng 1',
+            'toa_nha_id' => $this->buildingA->id,
         ]);
 
         $this->roomA = Phong::create([
-            'ma_phong'  => 'A101',
+            'ma_phong' => 'A101',
             'ten_phong' => 'Phòng A101',
+            'tang_id' => $this->floorA->id,
         ]);
 
         $this->roomB = Phong::create([
-            'ma_phong'  => 'B201',
+            'ma_phong' => 'B201',
             'ten_phong' => 'Phòng B201',
+            'tang_id' => $this->floorA->id,
         ]);
     }
 
@@ -123,24 +195,24 @@ class QuanLySuCoTest extends TestCase
     public function test_manager_can_list_search_and_filter_incidents(): void
     {
         SuCo::create([
-            'ma_su_co'       => 'SC001',
-            'phong_id'       => $this->roomA->id,
-            'loai_su_co'     => 'Điện',
-            'mo_ta'          => 'Hỏng ổ cắm gần giường',
+            'ma_su_co' => 'SC001',
+            'phong_id' => $this->roomA->id,
+            'loai_su_co' => 'Điện',
+            'mo_ta' => 'Hỏng ổ cắm gần giường',
             'muc_do_uu_tien' => 'Cao',
-            'trang_thai'     => 'Chua xu ly',
-            'ngay_bao_cao'   => now(),
+            'trang_thai' => 'Chua xu ly',
+            'ngay_bao_cao' => now(),
         ]);
 
         SuCo::create([
-            'ma_su_co'       => 'SC002',
-            'phong_id'       => $this->roomB->id,
-            'loai_su_co'     => 'Nước',
-            'mo_ta'          => 'Vòi nước rò rỉ',
+            'ma_su_co' => 'SC002',
+            'phong_id' => $this->roomB->id,
+            'loai_su_co' => 'Nước',
+            'mo_ta' => 'Vòi nước rò rỉ',
             'muc_do_uu_tien' => 'Trung binh',
-            'trang_thai'     => 'Dang xu ly',
-            'quan_ly_id'     => $this->manager->id,
-            'ngay_bao_cao'   => now()->subHour(),
+            'trang_thai' => 'Dang xu ly',
+            'quan_ly_id' => $this->manager->id,
+            'ngay_bao_cao' => now()->subHour(),
         ]);
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
@@ -186,33 +258,33 @@ class QuanLySuCoTest extends TestCase
     public function test_manager_can_sort_incidents_by_code_room_and_status(): void
     {
         SuCo::create([
-            'ma_su_co'       => 'SC002',
-            'phong_id'       => $this->roomB->id,
-            'loai_su_co'     => 'Nước',
-            'mo_ta'          => 'Vòi nước rò rỉ',
+            'ma_su_co' => 'SC002',
+            'phong_id' => $this->roomB->id,
+            'loai_su_co' => 'Nước',
+            'mo_ta' => 'Vòi nước rò rỉ',
             'muc_do_uu_tien' => 'Trung bình',
-            'trang_thai'     => 'Da hoan thanh',
-            'ngay_bao_cao'   => now()->subMinutes(10),
+            'trang_thai' => 'Da hoan thanh',
+            'ngay_bao_cao' => now()->subMinutes(10),
         ]);
 
         SuCo::create([
-            'ma_su_co'       => 'SC001',
-            'phong_id'       => $this->roomA->id,
-            'loai_su_co'     => 'Điện',
-            'mo_ta'          => 'Hỏng ổ cắm',
+            'ma_su_co' => 'SC001',
+            'phong_id' => $this->roomA->id,
+            'loai_su_co' => 'Điện',
+            'mo_ta' => 'Hỏng ổ cắm',
             'muc_do_uu_tien' => 'Cao',
-            'trang_thai'     => 'Dang xu ly',
-            'ngay_bao_cao'   => now()->subMinutes(5),
+            'trang_thai' => 'Dang xu ly',
+            'ngay_bao_cao' => now()->subMinutes(5),
         ]);
 
         SuCo::create([
-            'ma_su_co'       => 'SC003',
-            'phong_id'       => $this->roomA->id,
-            'loai_su_co'     => 'Điện',
-            'mo_ta'          => 'Đèn tắt',
+            'ma_su_co' => 'SC003',
+            'phong_id' => $this->roomA->id,
+            'loai_su_co' => 'Điện',
+            'mo_ta' => 'Đèn tắt',
             'muc_do_uu_tien' => 'Thấp',
-            'trang_thai'     => 'Chua xu ly',
-            'ngay_bao_cao'   => now(),
+            'trang_thai' => 'Chua xu ly',
+            'ngay_bao_cao' => now(),
         ]);
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
@@ -244,13 +316,13 @@ class QuanLySuCoTest extends TestCase
     public function test_manager_can_update_incident_status_inline_via_json(): void
     {
         $incident = SuCo::create([
-            'ma_su_co'       => 'SC001',
-            'phong_id'       => $this->roomA->id,
-            'loai_su_co'     => 'Điện',
-            'mo_ta'          => 'Hỏng ổ cắm gần giường',
+            'ma_su_co' => 'SC001',
+            'phong_id' => $this->roomA->id,
+            'loai_su_co' => 'Điện',
+            'mo_ta' => 'Hỏng ổ cắm gần giường',
             'muc_do_uu_tien' => 'Cao',
-            'trang_thai'     => 'Chua xu ly',
-            'ngay_bao_cao'   => now(),
+            'trang_thai' => 'Chua xu ly',
+            'ngay_bao_cao' => now(),
         ]);
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
@@ -259,9 +331,9 @@ class QuanLySuCoTest extends TestCase
             ])
             ->assertOk()
             ->assertJson([
-                'ok'         => true,
+                'ok' => true,
                 'trang_thai' => 'Da hoan thanh',
-                'css'        => 'ok',
+                'css' => 'ok',
             ]);
 
         $incident->refresh();
@@ -275,9 +347,9 @@ class QuanLySuCoTest extends TestCase
             ])
             ->assertOk()
             ->assertJson([
-                'ok'         => true,
+                'ok' => true,
                 'trang_thai' => 'Chua xu ly',
-                'css'        => 'er',
+                'css' => 'er',
             ]);
 
         $incident->refresh();
@@ -290,19 +362,19 @@ class QuanLySuCoTest extends TestCase
     {
         $sv = SinhVien::create([
             'ma_sinh_vien' => 'SV2026001',
-            'ho_va_ten'    => 'Nguyễn Văn An',
-            'phong_id'     => $this->roomA->id,
+            'ho_va_ten' => 'Nguyễn Văn An',
+            'phong_id' => $this->roomA->id,
         ]);
 
         $incident = SuCo::create([
-            'ma_su_co'       => 'SC010',
-            'phong_id'       => $this->roomA->id,
-            'sinh_vien_id'   => $sv->id,
-            'loai_su_co'     => 'Điện',
-            'mo_ta'          => 'Đèn nhấp nháy liên tục',
+            'ma_su_co' => 'SC010',
+            'phong_id' => $this->roomA->id,
+            'sinh_vien_id' => $sv->id,
+            'loai_su_co' => 'Điện',
+            'mo_ta' => 'Đèn nhấp nháy liên tục',
             'muc_do_uu_tien' => 'Cao',
-            'trang_thai'     => 'Chua xu ly',
-            'ngay_bao_cao'   => now(),
+            'trang_thai' => 'Chua xu ly',
+            'ngay_bao_cao' => now(),
         ]);
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
@@ -318,14 +390,16 @@ class QuanLySuCoTest extends TestCase
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
             ->put(route('quanly.incidents.update', $incident), [
-                'phong_id'       => $this->roomB->id,
-                'loai_su_co'     => 'Nước',
-                'vi_tri'         => 'Nhà vệ sinh',
-                'mo_ta'          => 'Đã kiểm tra và thay van khóa nước mới.',
+                'toa_nha_id' => $this->buildingA->id,
+                'tang_id' => $this->floorA->id,
+                'phong_id' => $this->roomB->id,
+                'loai_su_co_kieu' => 'Nước',
+                'vi_tri' => 'Nhà vệ sinh',
+                'mo_ta' => 'Đã kiểm tra và thay van khóa nước mới.',
                 'muc_do_uu_tien' => 'Trung bình',
-                'trang_thai'     => 'Da hoan thanh',
-                'ghi_chu_xu_ly'  => 'Đã thay van mới',
-                'quan_ly_id'     => $this->manager->id,
+                'trang_thai' => 'Da hoan thanh',
+                'ghi_chu_xu_ly' => 'Đã thay van mới',
+                'quan_ly_id' => $this->manager->id,
             ])
             ->assertRedirect(route('quanly.incidents.index'));
 
@@ -337,11 +411,13 @@ class QuanLySuCoTest extends TestCase
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
             ->post(route('quanly.incidents.store'), [
-                'phong_id'       => $this->roomA->id,
-                'loai_su_co'     => 'Điện',
-                'mo_ta'          => 'Quạt trần kêu to khi chạy số 3',
+                'toa_nha_id' => $this->buildingA->id,
+                'tang_id' => $this->floorA->id,
+                'phong_id' => $this->roomA->id,
+                'loai_su_co_kieu' => 'Điện',
+                'mo_ta' => 'Quạt trần kêu to khi chạy số 3',
                 'muc_do_uu_tien' => 'Thấp',
-                'trang_thai'     => 'Chua xu ly',
+                'trang_thai' => 'Chua xu ly',
             ])
             ->assertRedirect(route('quanly.incidents.index'));
 
