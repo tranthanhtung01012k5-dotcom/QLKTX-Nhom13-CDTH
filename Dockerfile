@@ -5,7 +5,7 @@ RUN npm install --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM php:8.3-apache-bookworm AS application
+FROM php:8.5-apache-bookworm AS application
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
     PORT=10000
