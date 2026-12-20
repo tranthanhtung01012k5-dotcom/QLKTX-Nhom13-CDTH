@@ -7,6 +7,7 @@ use Database\Factories\HoaDonFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class HoaDon extends Model
 {
@@ -42,6 +43,11 @@ class HoaDon extends Model
     public function phong(): BelongsTo
     {
         return $this->belongsTo(Phong::class, 'phong_id', 'id');
+    }
+
+    public function thanhToans(): HasMany
+    {
+        return $this->hasMany(ThanhToanHoaDon::class, 'hoa_don_id')->latest();
     }
 
     public function canThanhToan(): bool

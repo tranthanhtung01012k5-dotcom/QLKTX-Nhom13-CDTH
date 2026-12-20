@@ -179,7 +179,7 @@
                             {{ $thongBao->tieu_de }}
                         </a>
                     </td>
-                    <td>{{ $thongBao->doiTuongLabel() }}</td>
+                    <td>{{ $thongBao->doiTuongLabel() }}@if ($thongBao->toaNha) · {{ $thongBao->toaNha->ten_toa }}@endif @if ($thongBao->phong) · Phòng {{ $thongBao->phong->ma_phong }}@endif @if ($thongBao->sinhVien) · {{ $thongBao->sinhVien->ho_va_ten }} ({{ $thongBao->sinhVien->ma_sinh_vien }})@endif</td>
                     <td>{{ $dateValue ?? '—' }}</td>
                     <td>
                         <form method="POST" action="{{ route('quanly.notices.status', $thongBao) }}" class="notice-status-form">
@@ -209,6 +209,19 @@
                                 <button type="submit" class="btn btn-secondary btn-small">Gửi</button>
                             </form>
 
+                            @php
+                                $editNoticeStudent = $thongBao->sinhVien ? [
+                                    'id' => $thongBao->sinhVien->id,
+                                    'ma_sinh_vien' => $thongBao->sinhVien->ma_sinh_vien,
+                                    'ho_va_ten' => $thongBao->sinhVien->ho_va_ten,
+                                    'lop' => $thongBao->sinhVien->lop,
+                                    'so_dien_thoai' => $thongBao->sinhVien->so_dien_thoai,
+                                    'phong' => $thongBao->sinhVien->phong
+                                        ? trim(($thongBao->sinhVien->phong->ma_phong ?? '').($thongBao->sinhVien->phong->ten_phong ? ' – '.$thongBao->sinhVien->phong->ten_phong : ''), ' –')
+                                        : null,
+                                    'toa_nha' => $thongBao->sinhVien->phong?->tang?->toaNha?->ten_toa,
+                                ] : null;
+                            @endphp
                             <a
                                 href="{{ route('quanly.notices.edit', $thongBao) }}"
                                 class="btn btn-secondary btn-small"
@@ -216,6 +229,9 @@
                                 data-action="{{ route('quanly.notices.update', $thongBao) }}"
                                 data-tieu-de="{{ $thongBao->tieu_de }}"
                                 data-doi-tuong="{{ $thongBao->doiTuongCode() }}"
+                                data-toa-nha="{{ $thongBao->toa_nha_id ?? '' }}"
+                                data-phong="{{ $thongBao->phong_id ?? '' }}"
+                                data-sinh-vien='@json($editNoticeStudent)'
                                 data-ngay="{{ $dateValue ?? '' }}"
                                 data-trang-thai="{{ $statusCode }}"
                                 data-noi-dung="{{ $thongBao->noi_dung }}">
@@ -272,7 +288,7 @@
         <input type="hidden" name="_modal_action" id="notice-modal-action" value="{{ $modalAction }}">
 
         <div class="db">
-            @include('quanly.notices._form', ['thongBao' => null])
+            @include('quanly.notices._form', ['thongBao' => null, 'selectedSinhVien' => $selectedSinhVien ?? null])
         </div>
 
         <div class="df">
@@ -376,6 +392,9 @@
 
             form.querySelector('[name="tieu_de"]').value = '';
             form.querySelector('[name="doi_tuong_nhan"]').value = 'Sinh vien';
+            form.querySelector('[name="doi_tuong_nhan"]').dispatchEvent(new Event('change', { bubbles: true }));
+            form.querySelector('[name="toa_nha_id"]').value = '';
+            window.KTXStudentLookup?.clear(form.querySelector('[data-student-target-field]'));
             form.querySelector('[name="ngay_tao"]').value = todayDate;
             form.querySelector('[name="trang_thai"]').value = 'An';
             form.querySelector('[name="noi_dung"]').value = '';
@@ -399,6 +418,23 @@
 
                 form.querySelector('[name="tieu_de"]').value = btn.dataset.tieuDe || '';
                 ensureOptionExists(form.querySelector('[name="doi_tuong_nhan"]'), btn.dataset.doiTuong || 'Sinh vien');
+                form.querySelector('[name="doi_tuong_nhan"]').dispatchEvent(new Event('change', { bubbles: true }));
+                form.querySelector('[name="toa_nha_id"]').value = btn.dataset.toaNha || '';
+                form.querySelector('[name="phong_id"]').value = btn.dataset.phong || '';
+
+                const studentField = form.querySelector('[data-student-target-field]');
+                let studentPayload = null;
+                try {
+                    studentPayload = btn.dataset.sinhVien ? JSON.parse(btn.dataset.sinhVien) : null;
+                } catch {
+                    studentPayload = null;
+                }
+                if (studentPayload) {
+                    window.KTXStudentLookup?.setStudent(studentField, studentPayload);
+                } else {
+                    window.KTXStudentLookup?.clear(studentField);
+                }
+
                 form.querySelector('[name="ngay_tao"]').value = btn.dataset.ngay || todayDate;
                 form.querySelector('[name="trang_thai"]').value = btn.dataset.trangThai || 'An';
                 form.querySelector('[name="noi_dung"]').value = btn.dataset.noiDung || '';

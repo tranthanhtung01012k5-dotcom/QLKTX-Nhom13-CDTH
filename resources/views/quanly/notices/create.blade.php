@@ -14,7 +14,7 @@
 
 <form method="POST" action="{{ route('quanly.notices.store') }}" class="card form-card" novalidate>
     @csrf
-    @include('quanly.notices._form', ['thongBao' => null])
+    @include('quanly.notices._form', ['thongBao' => null, 'selectedSinhVien' => $selectedSinhVien ?? null])
 
     <div class="form-actions">
         <a class="btn btn-secondary" href="{{ route('quanly.notices.index') }}">Hủy</a>
