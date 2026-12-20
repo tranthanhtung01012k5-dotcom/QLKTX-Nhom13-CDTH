@@ -13,6 +13,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class HoaDonController extends BaseStudentController
 {
@@ -21,6 +27,7 @@ class HoaDonController extends BaseStudentController
         $sinhVien = $this->sinhVien();
 
         $hoaDons = $sinhVien->hoaDons()->with('thanhToans')
+        $hoaDons = $sinhVien->hoaDons()
             ->orderByDesc('ngay_phat_hanh')
             ->orderByDesc('id')
             ->paginate(10)
@@ -73,6 +80,10 @@ class HoaDonController extends BaseStudentController
             ],
             'anh_chung_tu' => [
                 Rule::requiredIf(in_array($request->input('phuong_thuc'), ['Chuyển khoản', 'Ví điện tử'], true)),
+            'phuong_thuc' => ['required', Rule::in(['Chuyển khoản', 'Nộp trực tiếp'])],
+            'ma_giao_dich' => ['nullable', 'string', 'max:100'],
+            'anh_chung_tu' => [
+                Rule::requiredIf($request->input('phuong_thuc') === 'Chuyển khoản'),
                 'nullable',
                 'file',
                 'mimes:jpg,jpeg,png,pdf',
@@ -122,6 +133,23 @@ class HoaDonController extends BaseStudentController
             }
 
             throw $exception;
+        $oldPath = $hoaDon->anh_chung_tu;
+        $path = $request->file('anh_chung_tu')?->store('thanh-toan/'.$sinhVien->id, 'local');
+
+        $hoaDon->forceFill([
+            'ma_giao_dich' => $validated['ma_giao_dich'] ?? null,
+            'so_tien' => $hoaDon->soTienPhaiNop(),
+            'phuong_thuc' => $validated['phuong_thuc'],
+            'ngay_thanh_toan' => now(),
+            'anh_chung_tu' => $path,
+            'trang_thai' => 'Cho xac nhan',
+            'ghi_chu_xac_nhan' => null,
+        ])->save();
+
+        if ($oldPath && $oldPath !== $path) {
+            foreach (['local', 'public'] as $disk) {
+                Storage::disk($disk)->delete($oldPath);
+            }
         }
 
         $this->notifyManagement(
@@ -131,5 +159,6 @@ class HoaDonController extends BaseStudentController
         );
 
         return back()->with('success', 'Đã ghi nhận lần nộp '.$payment?->ma_thanh_toan.'. Hóa đơn đang chờ Ban quản lý xác nhận.');
+        return back()->with('success', 'Đã ghi nhận thanh toán. Hóa đơn đang chờ Ban quản lý xác nhận.');
     }
 }
