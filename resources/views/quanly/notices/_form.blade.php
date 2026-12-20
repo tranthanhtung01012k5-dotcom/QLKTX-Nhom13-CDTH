@@ -87,6 +87,19 @@
     @enderror
 </label>
 
+<label class="notice-field" data-room-field @if ($currentDoiTuong !== 'Theo phong') hidden @endif>
+    Phòng <span class="req" aria-hidden="true">*</span>
+    <select name="phong_id" data-room-select @if ($currentDoiTuong === 'Theo phong') required @endif class="@error('phong_id') is-invalid @enderror">
+        <option value="">-- Chọn phòng --</option>
+        @foreach ($phongList as $phong)
+            <option value="{{ $phong->id }}" @selected((string) old('phong_id', $thongBao?->phong_id ?? '') === (string) $phong->id)>
+                {{ $phong->ma_phong }} · {{ $phong->tang?->toaNha?->ten_toa }} / {{ $phong->tang?->ten_tang }}
+            </option>
+        @endforeach
+    </select>
+    @error('phong_id')<div class="form-error">{{ $message }}</div>@enderror
+</label>
+
 @include('quanly.partials.student-lookup', [
     'fieldClass' => 'notice-field',
     'label' => 'Sinh viên chỉ định',
@@ -119,11 +132,14 @@
         const buildingField = form?.querySelector('[data-building-field]');
         const buildingSelect = form?.querySelector('[data-building-select]');
         const studentField = form?.querySelector('[data-student-target-field]');
+        const roomField = form?.querySelector('[data-room-field]');
+        const roomSelect = form?.querySelector('[data-room-select]');
         const studentCodeInput = studentField?.querySelector('[data-student-code]');
 
         const syncTargetFields = () => {
             const isBuildingTarget = select.value === 'Theo toa nha';
             const isStudentTarget = select.value === 'Sinh vien chi dinh';
+            const isRoomTarget = select.value === 'Theo phong';
 
             if (buildingField) buildingField.hidden = !isBuildingTarget;
             if (buildingSelect) {
@@ -134,6 +150,11 @@
             if (studentField) studentField.hidden = !isStudentTarget;
             if (studentCodeInput) {
                 studentCodeInput.required = isStudentTarget;
+            }
+            if (roomField) roomField.hidden = !isRoomTarget;
+            if (roomSelect) {
+                roomSelect.required = isRoomTarget;
+                if (!isRoomTarget) roomSelect.value = '';
             }
             if (!isStudentTarget && studentField) {
                 window.KTXStudentLookup?.clear(studentField);

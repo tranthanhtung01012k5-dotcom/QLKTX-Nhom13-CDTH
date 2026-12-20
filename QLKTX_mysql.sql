@@ -108,9 +108,11 @@ CREATE TABLE IF NOT EXISTS sinh_vien (
     email VARCHAR(120) NULL,
     ma_phong VARCHAR(50) NULL,
     phong_id INT NULL,
+    ngay_vao_phong DATETIME NULL,
 
     created_at TIMESTAMP NULL,
     updated_at TIMESTAMP NULL,
+    deleted_at TIMESTAMP NULL,
 
     CONSTRAINT fk_sinh_vien_phong
         FOREIGN KEY (phong_id)
@@ -170,7 +172,8 @@ CREATE TABLE IF NOT EXISTS tai_khoan (
     remember_token VARCHAR(100) NULL,
 
     created_at TIMESTAMP NULL,
-    updated_at TIMESTAMP NULL
+    updated_at TIMESTAMP NULL,
+    deleted_at TIMESTAMP NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================
@@ -303,6 +306,7 @@ CREATE TABLE IF NOT EXISTS yeu_cau_roi_ktx (
     ma_yeu_cau VARCHAR(50) NOT NULL UNIQUE,
     ngay_gui_yeu_cau_roi DATE NULL,
     ly_do TEXT NULL,
+    ly_do_tu_choi TEXT NULL,
     trang_thai VARCHAR(50) NOT NULL DEFAULT 'Cho xu ly',
 
     nguoi_tao_id INT NULL,
@@ -341,6 +345,7 @@ CREATE TABLE IF NOT EXISTS ky_luat (
     muc_phat DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     minh_chung VARCHAR(255) NULL,
     trang_thai VARCHAR(50) NOT NULL DEFAULT 'Da ghi nhan',
+    ly_do_huy TEXT NULL,
 
     sinh_vien_id INT NULL,
     quan_ly_id INT NULL,
@@ -369,6 +374,9 @@ CREATE TABLE IF NOT EXISTS thong_bao (
     tieu_de VARCHAR(200) NOT NULL,
     noi_dung TEXT NOT NULL,
     doi_tuong_nhan VARCHAR(100) NULL,
+    toa_nha_id INT NULL,
+    phong_id INT NULL,
+    sinh_vien_id INT NULL,
     ngay_tao DATETIME NULL,
     trang_thai VARCHAR(50) NOT NULL DEFAULT 'Hien thi',
 
@@ -380,6 +388,21 @@ CREATE TABLE IF NOT EXISTS thong_bao (
     CONSTRAINT fk_thong_bao_quan_ly
         FOREIGN KEY (quan_ly_id)
         REFERENCES quan_ly(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT fk_thong_bao_toa_nha
+        FOREIGN KEY (toa_nha_id)
+        REFERENCES toa_nha(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT fk_thong_bao_phong
+        FOREIGN KEY (phong_id)
+        REFERENCES phong(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT fk_thong_bao_sinh_vien
+        FOREIGN KEY (sinh_vien_id)
+        REFERENCES sinh_vien(id)
         ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -512,7 +535,116 @@ CREATE TABLE IF NOT EXISTS hoa_don (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================
--- 18. DU LIEU MAU
+-- 18. TAI SAN, LICH SU SU CO, THANH TOAN KY LUAT, CHUYEN PHONG
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS tai_san (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ma_tai_san VARCHAR(50) NOT NULL UNIQUE,
+    ten_tai_san VARCHAR(150) NOT NULL,
+    loai_tai_san VARCHAR(100) NOT NULL,
+    trang_thai VARCHAR(50) NOT NULL DEFAULT 'Dang su dung',
+    ngay_mua DATE NULL,
+    ghi_chu TEXT NULL,
+    phong_id INT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    INDEX idx_tai_san_phong_trang_thai (phong_id, trang_thai),
+    CONSTRAINT fk_tai_san_phong FOREIGN KEY (phong_id) REFERENCES phong(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tai_khoan_quyen (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tai_khoan_id INT NOT NULL,
+    ma_quyen VARCHAR(100) NOT NULL,
+    duoc_phep TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE KEY uq_tai_khoan_quyen (tai_khoan_id, ma_quyen),
+    CONSTRAINT fk_tai_khoan_quyen_tai_khoan FOREIGN KEY (tai_khoan_id) REFERENCES tai_khoan(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS lich_su_su_co (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    su_co_id INT NOT NULL,
+    quan_ly_id INT NULL,
+    trang_thai_cu VARCHAR(50) NULL,
+    trang_thai_moi VARCHAR(50) NULL,
+    ghi_chu TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    INDEX idx_lich_su_su_co_thoi_gian (su_co_id, created_at),
+    CONSTRAINT fk_lich_su_su_co_su_co FOREIGN KEY (su_co_id) REFERENCES su_co(id) ON DELETE CASCADE,
+    CONSTRAINT fk_lich_su_su_co_quan_ly FOREIGN KEY (quan_ly_id) REFERENCES quan_ly(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS thanh_toan_ky_luat (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ma_thanh_toan VARCHAR(50) NOT NULL UNIQUE,
+    ky_luat_id INT NOT NULL,
+    sinh_vien_id INT NOT NULL,
+    so_tien DECIMAL(12,2) NOT NULL,
+    phuong_thuc VARCHAR(50) NOT NULL,
+    ma_giao_dich VARCHAR(100) NULL,
+    chung_tu VARCHAR(255) NULL,
+    trang_thai VARCHAR(50) NOT NULL DEFAULT 'Cho xac nhan',
+    quan_ly_id INT NULL,
+    ghi_chu_xac_nhan TEXT NULL,
+    ngay_nop TIMESTAMP NULL,
+    ngay_xac_nhan TIMESTAMP NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    INDEX idx_thanh_toan_ky_luat_sinh_vien (sinh_vien_id, trang_thai),
+    INDEX idx_thanh_toan_ky_luat_khoan_phat (ky_luat_id, trang_thai),
+    CONSTRAINT fk_thanh_toan_ky_luat_ky_luat FOREIGN KEY (ky_luat_id) REFERENCES ky_luat(id) ON DELETE CASCADE,
+    CONSTRAINT fk_thanh_toan_ky_luat_sinh_vien FOREIGN KEY (sinh_vien_id) REFERENCES sinh_vien(id) ON DELETE CASCADE,
+    CONSTRAINT fk_thanh_toan_ky_luat_quan_ly FOREIGN KEY (quan_ly_id) REFERENCES quan_ly(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS thanh_toan_hoa_don (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ma_thanh_toan VARCHAR(50) NOT NULL UNIQUE,
+    hoa_don_id INT NOT NULL,
+    sinh_vien_id INT NOT NULL,
+    so_tien DECIMAL(12,2) NOT NULL,
+    phuong_thuc VARCHAR(50) NOT NULL,
+    ma_giao_dich VARCHAR(100) NULL,
+    chung_tu VARCHAR(255) NULL,
+    trang_thai VARCHAR(50) NOT NULL DEFAULT 'Cho xac nhan',
+    quan_ly_id INT NULL,
+    ghi_chu_xac_nhan TEXT NULL,
+    ngay_nop TIMESTAMP NULL,
+    ngay_xac_nhan TIMESTAMP NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    INDEX idx_thanh_toan_hoa_don_lich_su (hoa_don_id, created_at),
+    INDEX idx_thanh_toan_hoa_don_sinh_vien (sinh_vien_id, trang_thai),
+    CONSTRAINT fk_thanh_toan_hoa_don_hoa_don FOREIGN KEY (hoa_don_id) REFERENCES hoa_don(id) ON DELETE CASCADE,
+    CONSTRAINT fk_thanh_toan_hoa_don_sinh_vien FOREIGN KEY (sinh_vien_id) REFERENCES sinh_vien(id) ON DELETE CASCADE,
+    CONSTRAINT fk_thanh_toan_hoa_don_quan_ly FOREIGN KEY (quan_ly_id) REFERENCES quan_ly(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS yeu_cau_chuyen_phong (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ma_yeu_cau VARCHAR(50) NOT NULL UNIQUE,
+    sinh_vien_id INT NOT NULL,
+    phong_cu_id INT NULL,
+    phong_moi_id INT NOT NULL,
+    ly_do TEXT NOT NULL,
+    trang_thai VARCHAR(50) NOT NULL DEFAULT 'Cho xu ly',
+    ly_do_tu_choi TEXT NULL,
+    quan_ly_id INT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    INDEX idx_yeu_cau_chuyen_phong_sinh_vien (sinh_vien_id, trang_thai),
+    CONSTRAINT fk_yeu_cau_chuyen_phong_sinh_vien FOREIGN KEY (sinh_vien_id) REFERENCES sinh_vien(id) ON DELETE CASCADE,
+    CONSTRAINT fk_yeu_cau_chuyen_phong_phong_cu FOREIGN KEY (phong_cu_id) REFERENCES phong(id) ON DELETE SET NULL,
+    CONSTRAINT fk_yeu_cau_chuyen_phong_phong_moi FOREIGN KEY (phong_moi_id) REFERENCES phong(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_yeu_cau_chuyen_phong_quan_ly FOREIGN KEY (quan_ly_id) REFERENCES quan_ly(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- 19. DU LIEU MAU
 --
 -- Thu tu INSERT tuan theo khoa ngoai (bang cha truoc, bang con sau).
 -- Mat khau cua TAT CA tai khoan mau: 123456 (ma hoa BCrypt)

@@ -78,14 +78,14 @@
         <b>{{ $hoaDon->ma_hoa_don }} {{ $sinhVien->ma_sinh_vien }}</b>, sau đó nhập mã giao dịch và tải lên ảnh biên lai.
         Thông tin tài khoản nhận tiền do Ban quản lý KTX cung cấp.
     </div>
-    <form method="POST" action="{{ route('sinhvien.invoices.pay', $hoaDon->id) }}" enctype="multipart/form-data" data-once>
+    <form method="POST" action="{{ route('sinhvien.invoices.payment.store', $hoaDon->id) }}" enctype="multipart/form-data" data-once>
         @csrf
         <div class="fg">
             <label>
                 <span class="req">Phương thức thanh toán</span>
                 <select name="phuong_thuc" id="phuong_thuc" required>
                     @foreach ($phuongThuc as $value => $label)
-                        <option value="{{ $value }}" @selected(old('phuong_thuc', 'Chuyen khoan') === $value)>{{ $label }}</option>
+                        <option value="{{ $value }}" @selected(old('phuong_thuc', 'Chuyển khoản') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
                 @error('phuong_thuc')<div class="err">{{ $message }}</div>@enderror
@@ -99,7 +99,7 @@
 
         <div class="drop">
             <label><span id="lbl-ct">📎 Tải ảnh/biên lai chứng từ</span>
-                <input type="file" name="anh_chung_tu" accept=".jpg,.jpeg,.png,.webp,.pdf" data-preview="pv-chungtu" style="display:none">
+                <input type="file" name="anh_chung_tu" id="anh_chung_tu" accept=".jpg,.jpeg,.png,.webp,.pdf" data-preview="pv-chungtu" style="display:none">
                 <small>JPG, PNG, WEBP hoặc PDF, tối đa 4 MB — bấm để chọn tệp</small>
             </label>
             <div class="pv" id="pv-chungtu"></div>
@@ -117,11 +117,15 @@
         var gd = document.getElementById('ma_giao_dich');
         var lg = document.getElementById('lbl-gd');
         var lc = document.getElementById('lbl-ct');
+        var proof = document.getElementById('anh_chung_tu');
         function sync() {
-            var cash = pt.value === 'Tien mat';
-            gd.disabled = cash;
-            lg.classList.toggle('req', !cash);
-            lc.classList.toggle('req', !cash);
+            var direct = pt.value === 'Nộp trực tiếp';
+            gd.disabled = direct;
+            lg.classList.toggle('req', !direct);
+            lc.classList.toggle('req', !direct);
+            gd.required = !direct;
+            lc.textContent = direct ? '📎 Chứng từ (không bắt buộc)' : '📎 Tải ảnh/biên lai chứng từ';
+            proof.required = !direct;
         }
         pt.addEventListener('change', sync); sync();
     });

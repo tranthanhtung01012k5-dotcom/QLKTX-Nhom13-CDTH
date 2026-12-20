@@ -21,7 +21,7 @@ class YeuCauRoiKtx extends Model
 
     public function sinhVien(): BelongsTo
     {
-        return $this->belongsTo(SinhVien::class, 'sinh_vien_id', 'id');
+        return $this->belongsTo(SinhVien::class, 'sinh_vien_id', 'id')->withTrashed();
     }
 
     public function nguoiXacNhan(): BelongsTo

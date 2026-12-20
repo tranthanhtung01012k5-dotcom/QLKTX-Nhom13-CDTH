@@ -22,7 +22,8 @@
 
         <div class="reports-actions">
             <a class="btn btn-secondary" href="{{ $exportUrl }}">⬇ Xuất CSV</a>
-            <button type="button" class="btn" onclick="window.print()">🖨 In báo cáo</button>
+            <a class="btn btn-secondary" href="{{ route('quanly.reports.export-word', request()->query()) }}">Tải Word</a>
+            <a class="btn" href="{{ route('quanly.reports.print', request()->query()) }}">🖨 In / lưu PDF</a>
         </div>
     </header>
 

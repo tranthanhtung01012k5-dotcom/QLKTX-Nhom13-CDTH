@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BaoCaoController extends Controller
@@ -74,6 +75,8 @@ class BaoCaoController extends Controller
             fputcsv($handle, ['Tổng điện tiêu thụ (kWh)', $report['utilities']['total_electric_kwh']]);
             fputcsv($handle, ['Tổng nước tiêu thụ (m3)', $report['utilities']['total_water_m3']]);
             fputcsv($handle, ['Tổng tiền phạt kỷ luật (VNĐ)', round($report['violations']['total_fine'])]);
+            fputcsv($handle, ['Tiền phạt đã thu (VNĐ)', round($report['violations']['paid_fine'])]);
+            fputcsv($handle, ['Tiền phạt còn nợ (VNĐ)', round($report['violations']['fine_outstanding'])]);
             fputcsv($handle, []);
 
             fputcsv($handle, ['2. CHI TIẾT THEO TÒA NHÀ']);
@@ -114,6 +117,28 @@ class BaoCaoController extends Controller
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function printable(Request $request): View
+    {
+        $this->ensureManager();
+        $filters = $this->resolveFilters($request);
+        $report = $this->buildReportData($filters);
+
+        return view('quanly.reports.print', compact('filters', 'report'));
+    }
+
+    public function exportWord(Request $request): Response
+    {
+        $this->ensureManager();
+        $filters = $this->resolveFilters($request);
+        $report = $this->buildReportData($filters);
+        $html = view('quanly.reports.print', compact('filters', 'report'))->render();
+
+        return response($html, 200, [
+            'Content-Type' => 'application/msword; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="bao-cao-ktx-'.now()->format('Ymd-His').'.doc"',
         ]);
     }
 
@@ -239,7 +264,7 @@ class BaoCaoController extends Controller
             ->get();
 
         $violations = ViPhamKiLuat::query()
-            ->with(['sinhVien:id,phong_id', 'sinhVien.phong:id,tang_id', 'sinhVien.phong.tang:id,toa_nha_id'])
+            ->with(['sinhVien:id,phong_id', 'sinhVien.phong:id,tang_id', 'sinhVien.phong.tang:id,toa_nha_id', 'thanhToans'])
             ->when($toaNhaId !== null, fn (Builder $q) => $q->whereHas('sinhVien.phong.tang', fn (Builder $t) => $t->where('toa_nha_id', $toaNhaId)))
             ->when($start !== null || $end !== null, fn (Builder $q) => $this->applyDateRange($q, 'ngay_vi_pham', 'created_at', $start, $end))
             ->get();
@@ -618,6 +643,7 @@ class BaoCaoController extends Controller
 
         $typeCounts = [];
         $totalFine = 0.0;
+        $paidFine = 0.0;
 
         foreach ($violations as $violation) {
             $code = $violation->trangThaiCode();
@@ -627,6 +653,7 @@ class BaoCaoController extends Controller
 
             if ($code !== 'Da huy') {
                 $totalFine += (float) $violation->muc_phat;
+                $paidFine += (float) $violation->thanhToans->where('trang_thai', 'Da thanh toan')->sum('so_tien');
             }
 
             $type = trim((string) ($violation->ten_vi_pham ?? 'Khác')) ?: 'Khác';
@@ -650,6 +677,8 @@ class BaoCaoController extends Controller
         return [
             'total' => $violations->count(),
             'total_fine' => $totalFine,
+            'paid_fine' => $paidFine,
+            'fine_outstanding' => max(0, $totalFine - $paidFine),
             'status_breakdown' => $statusBreakdown,
             'type_breakdown' => $typeBreakdown,
         ];

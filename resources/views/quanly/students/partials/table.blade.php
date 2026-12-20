@@ -30,16 +30,6 @@
                 </thead>
                 <tbody>
                     @foreach ($students as $student)
-                        @php
-                            $hasHistory = $student->phong_id
-                                || $student->tai_khoan_exists
-                                || $student->hop_dongs_count
-                                || $student->hoa_dons_count
-                                || $student->don_dang_kys_count
-                                || $student->yeu_cau_rois_count
-                                || $student->su_cos_count
-                                || $student->ky_luats_count;
-                        @endphp
                         <tr>
                             <td class="st-person-cell">
                                 <span class="st-avatar">{{ mb_strtoupper(mb_substr($student->ho_va_ten, 0, 1)) }}</span>
@@ -85,10 +75,10 @@
                                     <form action="{{ route('quanly.students.destroy', $student) }}" method="POST">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="st-action st-action-danger" type="submit" @disabled($hasHistory)
-                                            title="{{ $hasHistory ? 'Không xóa hồ sơ đang ở phòng hoặc đã liên kết dữ liệu/tài khoản' : 'Xóa hồ sơ' }}"
-                                            data-confirm="Xóa hồ sơ {{ $student->ma_sinh_vien }}? Thao tác này không thể hoàn tác.">
-                                            Xóa
+                                        <button class="st-action st-action-danger" type="submit"
+                                            title="Lưu trữ hồ sơ mềm; dữ liệu lịch sử vẫn được giữ."
+                                            data-confirm="Lưu trữ hồ sơ {{ $student->ma_sinh_vien }}? Hồ sơ sẽ được ẩn khỏi danh sách và tài khoản đăng nhập sẽ bị khóa; dữ liệu lịch sử vẫn được giữ.">
+                                            Lưu trữ
                                         </button>
                                     </form>
                                 </div>

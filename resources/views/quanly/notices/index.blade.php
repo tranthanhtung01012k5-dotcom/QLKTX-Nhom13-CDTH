@@ -179,7 +179,7 @@
                             {{ $thongBao->tieu_de }}
                         </a>
                     </td>
-                    <td>{{ $thongBao->doiTuongLabel() }}@if ($thongBao->toaNha) · {{ $thongBao->toaNha->ten_toa }}@endif @if ($thongBao->sinhVien) · {{ $thongBao->sinhVien->ho_va_ten }} ({{ $thongBao->sinhVien->ma_sinh_vien }})@endif</td>
+                    <td>{{ $thongBao->doiTuongLabel() }}@if ($thongBao->toaNha) · {{ $thongBao->toaNha->ten_toa }}@endif @if ($thongBao->phong) · Phòng {{ $thongBao->phong->ma_phong }}@endif @if ($thongBao->sinhVien) · {{ $thongBao->sinhVien->ho_va_ten }} ({{ $thongBao->sinhVien->ma_sinh_vien }})@endif</td>
                     <td>{{ $dateValue ?? '—' }}</td>
                     <td>
                         <form method="POST" action="{{ route('quanly.notices.status', $thongBao) }}" class="notice-status-form">
@@ -230,6 +230,7 @@
                                 data-tieu-de="{{ $thongBao->tieu_de }}"
                                 data-doi-tuong="{{ $thongBao->doiTuongCode() }}"
                                 data-toa-nha="{{ $thongBao->toa_nha_id ?? '' }}"
+                                data-phong="{{ $thongBao->phong_id ?? '' }}"
                                 data-sinh-vien='@json($editNoticeStudent)'
                                 data-ngay="{{ $dateValue ?? '' }}"
                                 data-trang-thai="{{ $statusCode }}"
@@ -419,6 +420,7 @@
                 ensureOptionExists(form.querySelector('[name="doi_tuong_nhan"]'), btn.dataset.doiTuong || 'Sinh vien');
                 form.querySelector('[name="doi_tuong_nhan"]').dispatchEvent(new Event('change', { bubbles: true }));
                 form.querySelector('[name="toa_nha_id"]').value = btn.dataset.toaNha || '';
+                form.querySelector('[name="phong_id"]').value = btn.dataset.phong || '';
 
                 const studentField = form.querySelector('[data-student-target-field]');
                 let studentPayload = null;

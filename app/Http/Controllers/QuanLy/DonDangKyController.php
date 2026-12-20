@@ -137,16 +137,7 @@ class DonDangKyController extends Controller
             }
 
             $managerId = Auth::guard('tai_khoan')->user()?->nguoi_dung_id;
-            $student->update([
-                'phong_id' => $room->id,
-                'ma_phong' => $room->ma_phong,
-            ]);
-
-            $occupants++;
-            $room->update([
-                'so_nguoi_hien_tai' => $occupants,
-                'trang_thai' => $occupants >= (int) $room->suc_chua ? 'Day' : 'Dang o',
-            ]);
+            $room->assignResident($student);
 
             $application->update([
                 'trang_thai_duyet' => 'Da duyet',

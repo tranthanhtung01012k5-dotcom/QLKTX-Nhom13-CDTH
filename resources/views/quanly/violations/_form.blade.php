@@ -20,6 +20,7 @@
     $currentMucPhat = $isFineSelected ? old('muc_phat', $viPham?->muc_phat ?? 0) : 0;
     $currentNgay = old('ngay_vi_pham', $viPham?->ngay_vi_pham?->format('Y-m-d') ?? now()->format('Y-m-d'));
     $currentTrangThai = old('trang_thai', $viPham ? $viPham->trangThaiCode() : 'Da ghi nhan');
+    $currentCancelReason = old('ly_do_huy', $viPham?->ly_do_huy ?? '');
 @endphp
 
 @once
@@ -69,6 +70,12 @@
     @error('ten_vi_pham')
     <div class="form-error">{{ $message }}</div>
     @enderror
+</label>
+
+<label class="violation-field" data-violation-cancel-field @if ($currentTrangThai !== 'Da huy') hidden @endif>
+    Lý do hủy <span class="req" aria-hidden="true">*</span>
+    <input name="ly_do_huy" maxlength="2000" value="{{ $currentCancelReason }}" @if ($currentTrangThai === 'Da huy') required @endif>
+    @error('ly_do_huy')<div class="form-error">{{ $message }}</div>@enderror
 </label>
 
 <label class="violation-field" data-violation-other-field @if ($currentLoai !== 'Khác') hidden @endif>
@@ -129,7 +136,7 @@
 
 <label class="violation-field">
     Trạng thái <span class="req" aria-hidden="true">*</span>
-    <select name="trang_thai" required class="@error('trang_thai') is-invalid @enderror">
+    <select name="trang_thai" required data-violation-status-select class="@error('trang_thai') is-invalid @enderror">
         @foreach ($trangThaiOptions as $value => $label)
         <option value="{{ $value }}" @selected($currentTrangThai === $value)>{{ $label }}</option>
         @endforeach
@@ -188,6 +195,18 @@
 
             penaltySelect.addEventListener('change', syncFineField);
             syncFineField();
+        });
+
+        document.querySelectorAll('[data-violation-status-select]').forEach((statusSelect) => {
+            const field = statusSelect.closest('form')?.querySelector('[data-violation-cancel-field]');
+            const input = field?.querySelector('input');
+            const sync = () => {
+                const required = statusSelect.value === 'Da huy';
+                if (field) field.hidden = !required;
+                if (input) input.required = required;
+            };
+            statusSelect.addEventListener('change', sync);
+            sync();
         });
     })();
 </script>
