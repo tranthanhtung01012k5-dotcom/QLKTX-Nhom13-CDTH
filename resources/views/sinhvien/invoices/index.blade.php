@@ -48,7 +48,7 @@
         <article class="c">
             <div class="ph">
                 <div>
-                    <h2>{{ $hoaDon->ky_thanh_toan ?? 'Kỳ chưa xác định' }}</h2>
+                    <h2><a href="{{ route('sinhvien.invoices.show', $hoaDon) }}">{{ $hoaDon->ky_thanh_toan ?? 'Kỳ chưa xác định' }}</a></h2>
                     <small>{{ $hoaDon->ma_hoa_don }} · Phát hành {{ $hoaDon->ngay_phat_hanh?->format('d/m/Y') ?? '—' }}</small>
                 </div>
                 <span class="pl {{ $daThanhToan ? 'g' : ($dangChoXacNhan ? 'a' : ($biTuChoi ? 'r' : '')) }}">{{ $hoaDon->trang_thai }}</span>
@@ -72,6 +72,16 @@
             @if ($hoaDon->anh_chung_tu)
                 <p><a href="{{ route('sinhvien.files.show', ['loai' => 'hoa-don', 'id' => $hoaDon->id]) }}" target="_blank" rel="noopener">Xem chứng từ đã gửi</a></p>
             @endif
+            @if ($hoaDon->thanhToans->isNotEmpty())
+                <details><summary>Lịch sử các lần nộp ({{ $hoaDon->thanhToans->count() }})</summary>
+                    @foreach ($hoaDon->thanhToans as $payment)
+                        <p><strong>{{ $payment->ma_thanh_toan }}</strong> · {{ number_format((float) $payment->so_tien, 0, ',', '.') }} đ · {{ $payment->trang_thai }} · {{ $payment->ngay_nop?->format('d/m/Y H:i') ?? '—' }}
+                            @if ($payment->chung_tu) · <a href="{{ route('sinhvien.files.show', ['loai' => 'hoa-don-thanh-toan', 'id' => $payment->id]) }}" target="_blank" rel="noopener">Chứng từ</a>@endif
+                            @if ($payment->ghi_chu_xac_nhan) · {{ $payment->ghi_chu_xac_nhan }}@endif
+                        </p>
+                    @endforeach
+                </details>
+            @endif
             @if ($biTuChoi)
                 <div class="c" style="margin:12px 0;padding:12px;border-color:var(--er);background:var(--erb)">
                     <strong>Thanh toán chưa được chấp nhận</strong>
@@ -91,6 +101,7 @@
                             <select name="phuong_thuc" required>
                                 <option value="">Chọn hình thức</option>
                                 <option value="Chuyển khoản" @selected(old('phuong_thuc') === 'Chuyển khoản')>Chuyển khoản</option>
+                                <option value="Ví điện tử" @selected(old('phuong_thuc') === 'Ví điện tử')>Ví điện tử</option>
                                 <option value="Nộp trực tiếp" @selected(old('phuong_thuc') === 'Nộp trực tiếp')>Nộp trực tiếp tại Ban quản lý</option>
                             </select>
                             @error('phuong_thuc')<div class="err">{{ $message }}</div>@enderror
@@ -105,7 +116,7 @@
                             <div id="payment-proof-preview-{{ $hoaDon->id }}" class="pv" aria-live="polite"></div>
                         </label>
                     </div>
-                    <small>Chuyển khoản cần đính kèm chứng từ. Hệ thống ghi nhận yêu cầu và chờ Ban quản lý xác nhận; chưa kết nối ngân hàng tự động.</small>
+                    <small>Chuyển khoản và ví điện tử cần đính kèm biên lai. Hệ thống lưu yêu cầu để Ban quản lý đối soát thủ công.</small>
                     <div style="margin-top:12px"><button class="b" type="submit">{{ $biTuChoi ? 'Gửi lại thông tin thanh toán' : 'Gửi xác nhận thanh toán' }}</button></div>
                 </form>
             @endif

@@ -6,9 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class SinhVien extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'sinh_vien';
 
     protected $fillable = [
@@ -29,6 +33,58 @@ class SinhVien extends Model
     {
         return [
             'ngay_sinh' => 'date',
+            'ngay_vao_phong' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Resolve a student by exact student code or exact name.
+     *
+     * @return array{id: int|null, ambiguous: bool}
+     */
+    public static function resolveForLookup(string $keyword, ?int $selectedId = null): array
+    {
+        $trimmedKeyword = trim($keyword);
+        if ($trimmedKeyword === '') {
+            return ['id' => null, 'ambiguous' => false];
+        }
+
+        $normalizedKeyword = Str::lower($trimmedKeyword);
+
+        if ($selectedId !== null && $selectedId > 0) {
+            $selectedStudent = static::query()
+                ->select(['id', 'ma_sinh_vien', 'ho_va_ten'])
+                ->find($selectedId);
+
+            if ($selectedStudent && (
+                Str::lower((string) $selectedStudent->ma_sinh_vien) === $normalizedKeyword
+                || Str::lower((string) $selectedStudent->ho_va_ten) === $normalizedKeyword
+            )) {
+                return ['id' => (int) $selectedStudent->id, 'ambiguous' => false];
+            }
+        }
+
+        $studentIdByCode = static::query()
+            ->whereRaw('LOWER(ma_sinh_vien) = ?', [$normalizedKeyword])
+            ->value('id');
+
+        if ($studentIdByCode !== null) {
+            return ['id' => (int) $studentIdByCode, 'ambiguous' => false];
+        }
+
+        $studentIdsByName = static::query()
+            ->whereRaw('LOWER(ho_va_ten) = ?', [$normalizedKeyword])
+            ->limit(2)
+            ->pluck('id');
+
+        if ($studentIdsByName->count() === 1) {
+            return ['id' => (int) $studentIdsByName->first(), 'ambiguous' => false];
+        }
+
+        return [
+            'id' => null,
+            'ambiguous' => $studentIdsByName->count() > 1,
         ];
     }
 
@@ -71,5 +127,25 @@ class SinhVien extends Model
     public function kyLuats(): HasMany
     {
         return $this->hasMany(ViPhamKiLuat::class, 'sinh_vien_id', 'id');
+    }
+
+    public function yeuCauGiaHans(): HasMany
+    {
+        return $this->hasMany(YeuCauGiaHan::class, 'sinh_vien_id');
+    }
+
+    public function yeuCauChuyenPhongs(): HasMany
+    {
+        return $this->hasMany(YeuCauChuyenPhong::class, 'sinh_vien_id');
+    }
+
+    public function thanhToanKyLuats(): HasMany
+    {
+        return $this->hasMany(ThanhToanKyLuat::class, 'sinh_vien_id');
+    }
+
+    public function thanhToanHoaDons(): HasMany
+    {
+        return $this->hasMany(ThanhToanHoaDon::class, 'sinh_vien_id');
     }
 }

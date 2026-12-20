@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Bảng su_co không có cột trạng thái, nên trạng thái được suy ra từ dữ liệu:
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SuCo extends Model
 {
     /** @use HasFactory<SuCoFactory> */
-    /** @use HasFactory<\Database\Factories\SuCoFactory> */
+    /** @use HasFactory<SuCoFactory> */
     use HasFactory;
 
     public const LOAI = [
@@ -33,24 +34,24 @@ class SuCo extends Model
     public const MUC_DO = ['Thấp', 'Trung bình', 'Cao', 'Khẩn cấp'];
 
     public const TRANG_THAI = [
-        'Chua xu ly'    => 'Chưa xử lý',
-        'Da tiep nhan'  => 'Đã tiếp nhận',
-        'Dang xu ly'    => 'Đang xử lý',
+        'Chua xu ly' => 'Chưa xử lý',
+        'Da tiep nhan' => 'Đã tiếp nhận',
+        'Dang xu ly' => 'Đang xử lý',
         'Da hoan thanh' => 'Đã xử lý',
     ];
 
     public const TRANG_THAI_CSS = [
-        'Chua xu ly'    => 'er',
-        'Da tiep nhan'  => 'wa',
-        'Dang xu ly'    => 'wa',
+        'Chua xu ly' => 'er',
+        'Da tiep nhan' => 'wa',
+        'Dang xu ly' => 'wa',
         'Da hoan thanh' => 'ok',
     ];
 
     public const MUC_DO_NHAN = [
-        'Thap'       => 'Thấp',
+        'Thap' => 'Thấp',
         'Trung binh' => 'Trung bình',
-        'Cao'        => 'Cao',
-        'Khan cap'   => 'Khẩn cấp',
+        'Cao' => 'Cao',
+        'Khan cap' => 'Khẩn cấp',
     ];
 
     protected $table = 'su_co';
@@ -61,7 +62,7 @@ class SuCo extends Model
     {
         return [
             'ngay_bao_cao' => 'datetime',
-            'ngay_bao_cao'    => 'datetime',
+            'ngay_bao_cao' => 'datetime',
             'ngay_hoan_thanh' => 'datetime',
         ];
     }
@@ -69,6 +70,16 @@ class SuCo extends Model
     public function phong(): BelongsTo
     {
         return $this->belongsTo(Phong::class, 'phong_id', 'id');
+    }
+
+    public function hinhAnhs(): HasMany
+    {
+        return $this->hasMany(HinhAnhSuCo::class, 'su_co_id');
+    }
+
+    public function lichSu(): HasMany
+    {
+        return $this->hasMany(LichSuSuCo::class, 'su_co_id')->latest();
     }
 
     public function sinhVien(): BelongsTo
@@ -92,7 +103,7 @@ class SuCo extends Model
         return match ($this->trangThaiKey()) {
             'hoan_thanh' => 'Da hoan thanh',
             'dang_xu_ly' => 'Dang xu ly',
-            default      => 'Chua xu ly',
+            default => 'Chua xu ly',
         };
     }
 
@@ -150,11 +161,6 @@ class SuCo extends Model
             'cho' => $query->whereNull('ngay_hoan_thanh')
                 ->whereNull('quan_ly_id')
                 ->where(fn ($q) => $q->whereNull('ghi_chu_xu_ly')->orWhere('ghi_chu_xu_ly', '')),
-                ->where(fn($q) => $q->whereNotNull('quan_ly_id')
-                    ->orWhere(fn($q2) => $q2->whereNotNull('ghi_chu_xu_ly')->where('ghi_chu_xu_ly', '<>', ''))),
-            'cho' => $query->whereNull('ngay_hoan_thanh')
-                ->whereNull('quan_ly_id')
-                ->where(fn($q) => $q->whereNull('ghi_chu_xu_ly')->orWhere('ghi_chu_xu_ly', '')),
             default => $query,
         };
     }

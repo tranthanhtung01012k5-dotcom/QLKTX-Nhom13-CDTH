@@ -70,6 +70,9 @@
             <span>Người ghi nhận</span>
             <strong>{{ $viPham->quanLy?->ho_ten ?? 'Ban quản lý' }}</strong>
         </div>
+        @if ($viPham->ly_do_huy)
+            <div class="detail-item"><span>Lý do hủy</span><strong>{{ $viPham->ly_do_huy }}</strong></div>
+        @endif
     </div>
 </section>
 @endsection

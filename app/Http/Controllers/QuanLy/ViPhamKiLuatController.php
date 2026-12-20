@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ViPhamKiLuatController extends Controller
 {
@@ -33,10 +34,10 @@ class ViPhamKiLuatController extends Controller
             $sort = '';
         }
 
-        $query = ViPhamKiLuat::query()->with(['sinhVien', 'quanLy']);
+        $query = ViPhamKiLuat::query()->with(['sinhVien.phong.tang.toaNha', 'quanLy']);
 
         if ($q !== '') {
-            $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $q) . '%';
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
             $query->where(function ($sub) use ($like) {
                 $sub->where('ma_vi_pham', 'like', $like)
                     ->orWhere('ten_vi_pham', 'like', $like)
@@ -72,9 +73,9 @@ class ViPhamKiLuatController extends Controller
 
         $viPhams = $query->paginate(10)->withQueryString();
         $trangThaiList = ViPhamKiLuat::TRANG_THAI;
-        $sinhVienList = SinhVien::query()
-            ->orderBy('ho_va_ten')
-            ->get(['id', 'ma_sinh_vien', 'ho_va_ten']);
+        $selectedSinhVien = old('sinh_vien_id')
+            ? SinhVien::query()->with('phong.tang.toaNha')->find((int) old('sinh_vien_id'))
+            : null;
 
         return view('quanly.violations.index', compact(
             'viPhams',
@@ -83,37 +84,43 @@ class ViPhamKiLuatController extends Controller
             'sort',
             'dir',
             'trangThaiList',
-            'sinhVienList'
+            'selectedSinhVien'
         ));
     }
 
     public function create(): View
     {
-        $sinhVienList = SinhVien::query()
-            ->orderBy('ho_va_ten')
-            ->get(['id', 'ma_sinh_vien', 'ho_va_ten']);
+        $selectedSinhVien = old('sinh_vien_id')
+            ? SinhVien::query()->with('phong.tang.toaNha')->find((int) old('sinh_vien_id'))
+            : null;
 
-        return view('quanly.violations.create', compact('sinhVienList'));
+        return view('quanly.violations.create', compact('selectedSinhVien'));
     }
 
     public function store(ViPhamKiLuatRequest $request): RedirectResponse
     {
         $data = $request->validated();
+        $tenViPham = trim($data['ten_vi_pham']) === 'Khác'
+            ? trim((string) ($data['ten_vi_pham_khac'] ?? ''))
+            : trim($data['ten_vi_pham']);
+        $hinhThuc = trim($data['hinh_thuc_xu_ly']);
+        $mucPhat = ViPhamKiLuat::hinhThucCoPhatTien($hinhThuc) ? (float) ($data['muc_phat'] ?? 0) : 0;
 
         $viPham = ViPhamKiLuat::create([
-            'ma_vi_pham'      => $this->generateCode(),
-            'sinh_vien_id'    => (int) $data['sinh_vien_id'],
-            'ten_vi_pham'     => trim($data['ten_vi_pham']),
-            'hinh_thuc_xu_ly' => trim($data['hinh_thuc_xu_ly']),
-            'muc_phat'        => (float) ($data['muc_phat'] ?? 0),
-            'ngay_vi_pham'    => $data['ngay_vi_pham'],
-            'trang_thai'      => $data['trang_thai'],
-            'quan_ly_id'      => $this->currentQuanLyId(),
+            'ma_vi_pham' => $this->generateCode(),
+            'sinh_vien_id' => (int) $data['sinh_vien_id'],
+            'ten_vi_pham' => $tenViPham,
+            'hinh_thuc_xu_ly' => $hinhThuc,
+            'muc_phat' => $mucPhat,
+            'ngay_vi_pham' => $data['ngay_vi_pham'],
+            'trang_thai' => $data['trang_thai'],
+            'ly_do_huy' => $data['trang_thai'] === 'Da huy' ? trim($data['ly_do_huy']) : null,
+            'quan_ly_id' => $this->currentQuanLyId(),
         ]);
 
         return redirect()
             ->route('quanly.violations.index')
-            ->with('status', 'Đã ghi nhận vi phạm ' . $viPham->ma_vi_pham . '.');
+            ->with('status', 'Đã ghi nhận vi phạm '.$viPham->ma_vi_pham.'.');
     }
 
     public function show(ViPhamKiLuat $vi_pham_ki_luat): View
@@ -125,34 +132,40 @@ class ViPhamKiLuatController extends Controller
 
     public function edit(ViPhamKiLuat $vi_pham_ki_luat): View
     {
-        $vi_pham_ki_luat->load(['sinhVien', 'quanLy']);
-        $sinhVienList = SinhVien::query()
-            ->orderBy('ho_va_ten')
-            ->get(['id', 'ma_sinh_vien', 'ho_va_ten']);
+        $vi_pham_ki_luat->load(['sinhVien.phong.tang.toaNha', 'quanLy']);
+        $selectedSinhVien = old('sinh_vien_id')
+            ? SinhVien::query()->with('phong.tang.toaNha')->find((int) old('sinh_vien_id'))
+            : $vi_pham_ki_luat->sinhVien;
 
         return view('quanly.violations.edit', [
-            'viPham'       => $vi_pham_ki_luat,
-            'sinhVienList' => $sinhVienList,
+            'viPham' => $vi_pham_ki_luat,
+            'selectedSinhVien' => $selectedSinhVien,
         ]);
     }
 
     public function update(ViPhamKiLuatRequest $request, ViPhamKiLuat $vi_pham_ki_luat): RedirectResponse
     {
         $data = $request->validated();
+        $tenViPham = trim($data['ten_vi_pham']) === 'Khác'
+            ? trim((string) ($data['ten_vi_pham_khac'] ?? ''))
+            : trim($data['ten_vi_pham']);
+        $hinhThuc = trim($data['hinh_thuc_xu_ly']);
+        $mucPhat = ViPhamKiLuat::hinhThucCoPhatTien($hinhThuc) ? (float) ($data['muc_phat'] ?? 0) : 0;
 
         $vi_pham_ki_luat->update([
-            'sinh_vien_id'    => (int) $data['sinh_vien_id'],
-            'ten_vi_pham'     => trim($data['ten_vi_pham']),
-            'hinh_thuc_xu_ly' => trim($data['hinh_thuc_xu_ly']),
-            'muc_phat'        => (float) ($data['muc_phat'] ?? 0),
-            'ngay_vi_pham'    => $data['ngay_vi_pham'],
-            'trang_thai'      => $data['trang_thai'],
-            'quan_ly_id'      => $vi_pham_ki_luat->quan_ly_id ?? $this->currentQuanLyId(),
+            'sinh_vien_id' => (int) $data['sinh_vien_id'],
+            'ten_vi_pham' => $tenViPham,
+            'hinh_thuc_xu_ly' => $hinhThuc,
+            'muc_phat' => $mucPhat,
+            'ngay_vi_pham' => $data['ngay_vi_pham'],
+            'trang_thai' => $data['trang_thai'],
+            'ly_do_huy' => $data['trang_thai'] === 'Da huy' ? trim($data['ly_do_huy']) : null,
+            'quan_ly_id' => $vi_pham_ki_luat->quan_ly_id ?? $this->currentQuanLyId(),
         ]);
 
         return redirect()
             ->route('quanly.violations.index')
-            ->with('status', 'Đã cập nhật vi phạm ' . $vi_pham_ki_luat->ma_vi_pham . '.');
+            ->with('status', 'Đã cập nhật vi phạm '.$vi_pham_ki_luat->ma_vi_pham.'.');
     }
 
     public function updateStatus(Request $request, ViPhamKiLuat $vi_pham_ki_luat): JsonResponse|RedirectResponse
@@ -161,23 +174,32 @@ class ViPhamKiLuatController extends Controller
             'trang_thai' => ['required', 'string', Rule::in(array_keys(ViPhamKiLuat::TRANG_THAI))],
         ], [
             'trang_thai.required' => 'Vui lòng chọn trạng thái.',
-            'trang_thai.in'       => 'Trạng thái không hợp lệ.',
+            'trang_thai.in' => 'Trạng thái không hợp lệ.',
         ]);
 
-        $vi_pham_ki_luat->update([
+        $vi_pham_ki_luat->forceFill([
             'trang_thai' => $validated['trang_thai'],
+            'ly_do_huy' => $validated['trang_thai'] === 'Da huy' ? trim((string) $request->input('ly_do_huy')) : null,
             'quan_ly_id' => $vi_pham_ki_luat->quan_ly_id ?? $this->currentQuanLyId(),
         ]);
+        if ($validated['trang_thai'] === 'Da huy') {
+            $request->validate(['ly_do_huy' => ['required', 'string', 'max:2000']]);
+            if ($vi_pham_ki_luat->thanhToans()->where('trang_thai', 'Da thanh toan')->exists()) {
+                throw ValidationException::withMessages(['trang_thai' => 'Không thể hủy khoản phạt đã được thanh toán.']);
+            }
+            $vi_pham_ki_luat->ly_do_huy = trim((string) $request->input('ly_do_huy'));
+        }
+        $vi_pham_ki_luat->save();
 
-        $message = 'Đã cập nhật trạng thái vi phạm ' . $vi_pham_ki_luat->ma_vi_pham . '.';
+        $message = 'Đã cập nhật trạng thái vi phạm '.$vi_pham_ki_luat->ma_vi_pham.'.';
 
         if ($request->expectsJson()) {
             return response()->json([
-                'ok'         => true,
+                'ok' => true,
                 'trang_thai' => $vi_pham_ki_luat->trangThaiCode(),
-                'label'      => $vi_pham_ki_luat->trangThaiLabel(),
-                'css'        => $vi_pham_ki_luat->trangThaiCss(),
-                'message'    => $message,
+                'label' => $vi_pham_ki_luat->trangThaiLabel(),
+                'css' => $vi_pham_ki_luat->trangThaiCss(),
+                'message' => $message,
             ]);
         }
 
@@ -188,6 +210,9 @@ class ViPhamKiLuatController extends Controller
 
     public function destroy(ViPhamKiLuat $vi_pham_ki_luat): RedirectResponse
     {
+        if ($vi_pham_ki_luat->thanhToans()->exists()) {
+            throw ValidationException::withMessages(['vi_pham' => 'Không thể xóa vi phạm đã có lịch sử thanh toán. Hãy hủy vi phạm kèm lý do nếu chưa thanh toán.']);
+        }
         $proof = $vi_pham_ki_luat->minh_chung;
         if ($proof && ! preg_match('#^https?://#i', $proof) && ! str_contains($proof, '..')) {
             foreach (['local', 'public'] as $disk) {
@@ -202,7 +227,7 @@ class ViPhamKiLuatController extends Controller
 
         return redirect()
             ->route('quanly.violations.index')
-            ->with('status', 'Đã xóa vi phạm ' . $ma . '.');
+            ->with('status', 'Đã xóa vi phạm '.$ma.'.');
     }
 
     private function currentQuanLyId(): ?int
@@ -221,7 +246,7 @@ class ViPhamKiLuatController extends Controller
     private function generateCode(): string
     {
         do {
-            $code = 'VP' . now()->format('ymd') . '-' . Str::upper(Str::random(4));
+            $code = 'VP'.now()->format('ymd').'-'.Str::upper(Str::random(4));
         } while (ViPhamKiLuat::where('ma_vi_pham', $code)->exists());
 
         return $code;

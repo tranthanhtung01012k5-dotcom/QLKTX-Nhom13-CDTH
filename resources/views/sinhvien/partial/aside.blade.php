@@ -21,18 +21,29 @@
         class="{{ request()->routeIs('sinhvien.invoices.*') ? 'cur' : '' }}"
         title="Hóa đơn">
         💳 <span>Hóa đơn</span>
+        @if (($badge['hoaDon'] ?? 0) > 0)
+            <em class="bd">{{ $badge['hoaDon'] > 99 ? '99+' : $badge['hoaDon'] }}</em>
+        @endif
     </a>
 
     <a href="{{ route('sinhvien.incidents.index') }}"
         class="{{ request()->routeIs('sinhvien.incidents.*') ? 'cur' : '' }}"
         title="Sự cố">
         🔧 <span>Sự cố</span>
+        @if (($badge['suCo'] ?? 0) > 0)
+            <em class="bd">{{ $badge['suCo'] > 99 ? '99+' : $badge['suCo'] }}</em>
+        @endif
     </a>
 
     <a href="{{ route('sinhvien.notifications.index') }}"
         class="{{ request()->routeIs('sinhvien.notifications.*') ? 'cur' : '' }}"
         title="Thông báo">
         📣 <span>Thông báo</span>
+        @if (($badge['thongBao'] ?? 0) > 0)
+            <em class="bd notification-count" aria-label="{{ $badge['thongBao'] }} thông báo chưa đọc">
+                {{ $badge['thongBao'] > 99 ? '99+' : $badge['thongBao'] }}
+            </em>
+        @endif
     </a>
 
     <a href="{{ route('sinhvien.discipline.index') }}"
@@ -115,6 +126,14 @@
         font-size: 12px;
         padding: 0 8px;
         font-weight: 800;
+        font-style: normal;
+    }
+
+    .student-aside .bd.notification-count {
+        background: #D93036;
+        color: #fff;
+        min-width: 22px;
+        text-align: center;
     }
 
     @media (max-width: 820px) {

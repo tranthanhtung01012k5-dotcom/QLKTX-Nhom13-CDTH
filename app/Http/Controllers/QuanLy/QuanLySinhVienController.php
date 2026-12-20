@@ -7,6 +7,7 @@ use App\Http\Requests\QuanLy\SinhVienRequest;
 use App\Models\Phong;
 use App\Models\SinhVien;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -90,9 +91,13 @@ class QuanLySinhVienController extends Controller
                 $this->ensureRoomHasSpace($room);
             }
 
-            $data['phong_id'] = $room?->id;
-            $data['ma_phong'] = $room?->ma_phong;
+            $data['phong_id'] = null;
+            $data['ma_phong'] = null;
             $student = SinhVien::query()->create($data);
+
+            if ($room) {
+                $room->assignResident($student);
+            }
 
             $account = $student->taiKhoan()->make([
                 'ten_dang_nhap' => $student->ma_sinh_vien,
@@ -104,9 +109,6 @@ class QuanLySinhVienController extends Controller
             ]);
             $student->taiKhoan()->save($account);
 
-            if ($room) {
-                $this->syncRoomOccupancy($room);
-            }
         });
 
         return redirect()->route('quanly.students.index')
@@ -160,12 +162,22 @@ class QuanLySinhVienController extends Controller
                 $this->ensureRoomHasSpace($newRoom);
             }
 
-            $data['phong_id'] = $newRoom?->id;
-            $data['ma_phong'] = $newRoom?->ma_phong;
-            $lockedStudent->update($data);
+            $oldRoom = $oldRoomId !== null ? $lockedRooms->get($oldRoomId) : null;
+            if ($oldRoomId !== $newRoomId && $oldRoom) {
+                $oldRoom->releaseResident($lockedStudent);
+            }
 
-            foreach ($lockedRooms as $room) {
-                $this->syncRoomOccupancy($room);
+            unset($data['phong_id'], $data['ma_phong']);
+            $lockedStudent->fill($data)->save();
+
+            if ($oldRoomId !== $newRoomId && $newRoom) {
+                $newRoom->assignResident($lockedStudent);
+            } elseif ($newRoomId === null) {
+                $lockedStudent->forceFill([
+                    'phong_id' => null,
+                    'ma_phong' => null,
+                    'ngay_vao_phong' => null,
+                ])->save();
             }
         });
 
@@ -176,29 +188,92 @@ class QuanLySinhVienController extends Controller
     {
         $this->ensureManager();
 
-        $message = DB::transaction(function () use ($sinh_vien): ?string {
+        DB::transaction(function () use ($sinh_vien): void {
             $student = SinhVien::query()->lockForUpdate()->findOrFail($sinh_vien->id);
 
             if ($student->phong_id) {
-                return 'Hãy chuyển sinh viên khỏi phòng trước khi xóa hồ sơ.';
+                $room = Phong::query()->lockForUpdate()->findOrFail($student->phong_id);
+                $room->releaseResident($student);
             }
 
-            foreach (['taiKhoan', 'hopDongs', 'hoaDons', 'donDangKys', 'yeuCauRois', 'suCos', 'kyLuats'] as $relation) {
-                if ($student->{$relation}()->exists()) {
-                    return 'Hồ sơ đã liên kết với tài khoản hoặc dữ liệu lưu trú. Hãy khóa tài khoản hoặc giữ hồ sơ để bảo toàn lịch sử.';
-                }
+            $account = $student->taiKhoan()->lockForUpdate()->first();
+            if ($account) {
+                $account->forceFill(['trang_thai' => 0])->save();
+                $account->delete();
             }
 
             $student->delete();
-
-            return null;
         });
 
-        if ($message !== null) {
-            return redirect()->route('quanly.students.index')->with('error', $message);
+        return redirect()->route('quanly.students.index')->with('status', 'Đã lưu trữ mềm hồ sơ sinh viên và khóa tài khoản đăng nhập.');
+    }
+
+    public function lookup(Request $request): JsonResponse
+    {
+        $this->ensureManager();
+
+        $rawQuery = $request->query('ma_sinh_vien', $request->query('q', ''));
+        $query = is_string($rawQuery) ? trim($rawQuery) : '';
+
+        if ($query === '') {
+            $suggestions = $request->boolean('suggest')
+                ? SinhVien::query()
+                    ->with('phong.tang.toaNha')
+                    ->orderBy('ho_va_ten')
+                    ->orderBy('ma_sinh_vien')
+                    ->limit(8)
+                    ->get()
+                    ->map(fn (SinhVien $student): array => $this->formatLookupStudent($student))
+                    ->values()
+                : collect();
+
+            return response()->json([
+                'student' => null,
+                'ambiguous' => false,
+                'suggestions' => $suggestions,
+            ]);
         }
 
-        return redirect()->route('quanly.students.index')->with('status', 'Đã xóa hồ sơ sinh viên.');
+        $lower = Str::lower($query);
+        $exactStudent = SinhVien::query()
+            ->with('phong.tang.toaNha')
+            ->whereRaw('LOWER(ma_sinh_vien) = ?', [$lower])
+            ->first();
+
+        $ambiguous = false;
+        if (! $exactStudent) {
+            $exactByName = SinhVien::query()
+                ->with('phong.tang.toaNha')
+                ->whereRaw('LOWER(ho_va_ten) = ?', [$lower])
+                ->limit(2)
+                ->get();
+
+            if ($exactByName->count() === 1) {
+                $exactStudent = $exactByName->first();
+            } elseif ($exactByName->count() > 1) {
+                $ambiguous = true;
+            }
+        }
+
+        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $query).'%';
+        $suggestions = SinhVien::query()
+            ->with('phong.tang.toaNha')
+            ->where(function (Builder $builder) use ($like): void {
+                $builder->where('ma_sinh_vien', 'like', $like)
+                    ->orWhere('ho_va_ten', 'like', $like);
+            })
+            ->orderBy('ho_va_ten')
+            ->orderBy('ma_sinh_vien')
+            ->limit(10)
+            ->get()
+            ->map(fn (SinhVien $student): array => $this->formatLookupStudent($student))
+            ->values();
+
+        return response()->json([
+            'student' => $exactStudent ? $this->formatLookupStudent($exactStudent) : null,
+            'ambiguous' => $ambiguous,
+            'suggestions' => $suggestions,
+        ]);
     }
 
     private function formData(?SinhVien $sinhVien): array
@@ -226,17 +301,25 @@ class QuanLySinhVienController extends Controller
         }
     }
 
-    private function syncRoomOccupancy(Phong $room): void
+    /**
+     * @return array<string, int|string|null>
+     */
+    private function formatLookupStudent(SinhVien $student): array
     {
-        $occupants = $room->sinhViens()->count();
-        $capacity = max(1, (int) $room->suc_chua);
-        $status = in_array($room->trang_thai, self::ROOM_UNAVAILABLE, true)
-            ? $room->trang_thai
-            : ($occupants === 0 ? 'Trong' : ($occupants >= $capacity ? 'Day' : 'Dang o'));
+        $roomLabel = $student->phong
+            ? trim(($student->phong->ma_phong ?? '').($student->phong->ten_phong ? ' – '.$student->phong->ten_phong : ''), ' –')
+            : null;
 
-        $room->update([
-            'so_nguoi_hien_tai' => $occupants,
-            'trang_thai' => $status,
-        ]);
+        return [
+            'id' => $student->id,
+            'ma_sinh_vien' => $student->ma_sinh_vien,
+            'ho_va_ten' => $student->ho_va_ten,
+            'lop' => $student->lop,
+            'khoa_hoc' => $student->khoa_hoc,
+            'so_dien_thoai' => $student->so_dien_thoai,
+            'email' => $student->email,
+            'phong' => $roomLabel ?: null,
+            'toa_nha' => $student->phong?->tang?->toaNha?->ten_toa,
+        ];
     }
 }

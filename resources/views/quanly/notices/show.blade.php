@@ -52,6 +52,24 @@
             <span>Đối tượng</span>
             <strong>{{ $thongBao->doiTuongLabel() }}</strong>
         </div>
+        @if ($thongBao->toaNha)
+        <div class="detail-item">
+            <span>Tòa nhà nhận</span>
+            <strong>{{ $thongBao->toaNha->ten_toa }}</strong>
+        </div>
+        @endif
+        @if ($thongBao->phong)
+        <div class="detail-item">
+            <span>Phòng nhận</span>
+            <strong>{{ $thongBao->phong->ma_phong }} · {{ $thongBao->phong->ten_phong }}</strong>
+        </div>
+        @endif
+        @if ($thongBao->sinhVien)
+        <div class="detail-item">
+            <span>Sinh viên nhận</span>
+            <strong>{{ $thongBao->sinhVien->ho_va_ten }} ({{ $thongBao->sinhVien->ma_sinh_vien }})</strong>
+        </div>
+        @endif
         <div class="detail-item">
             <span>Ngày</span>
             <strong>@ngay($thongBao->ngay_tao ?? $thongBao->created_at)</strong>

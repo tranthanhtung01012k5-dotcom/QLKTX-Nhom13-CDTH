@@ -34,6 +34,11 @@ class DonDangKy extends Model
         return $this->belongsTo(LoaiPhong::class, 'loai_phong_id', 'id');
     }
 
+    public function toaNhaUuTien(): BelongsTo
+    {
+        return $this->belongsTo(ToaNha::class, 'toa_nha_uu_tien_id');
+    }
+
     public function phong(): BelongsTo
     {
         return $this->belongsTo(Phong::class, 'phong_id', 'id');
