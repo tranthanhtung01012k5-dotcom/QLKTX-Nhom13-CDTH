@@ -49,6 +49,7 @@
             <div class="ph">
                 <div>
                     <h2><a href="{{ route('sinhvien.invoices.show', $hoaDon) }}">{{ $hoaDon->ky_thanh_toan ?? 'Kỳ chưa xác định' }}</a></h2>
+                    <h2>{{ $hoaDon->ky_thanh_toan ?? 'Kỳ chưa xác định' }}</h2>
                     <small>{{ $hoaDon->ma_hoa_don }} · Phát hành {{ $hoaDon->ngay_phat_hanh?->format('d/m/Y') ?? '—' }}</small>
                 </div>
                 <span class="pl {{ $daThanhToan ? 'g' : ($dangChoXacNhan ? 'a' : ($biTuChoi ? 'r' : '')) }}">{{ $hoaDon->trang_thai }}</span>
@@ -117,6 +118,7 @@
                         </label>
                     </div>
                     <small>Chuyển khoản và ví điện tử cần đính kèm biên lai. Hệ thống lưu yêu cầu để Ban quản lý đối soát thủ công.</small>
+                    <small>Chuyển khoản cần đính kèm chứng từ. Hệ thống ghi nhận yêu cầu và chờ Ban quản lý xác nhận; chưa kết nối ngân hàng tự động.</small>
                     <div style="margin-top:12px"><button class="b" type="submit">{{ $biTuChoi ? 'Gửi lại thông tin thanh toán' : 'Gửi xác nhận thanh toán' }}</button></div>
                 </form>
             @endif
