@@ -13,6 +13,7 @@ ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates libicu-dev libzip-dev unzip \
     && docker-php-ext-install bcmath intl pdo_mysql zip \
+    && usermod -a -G 1000 www-data \
     && a2enmod headers rewrite \
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
     && sed -ri 's/Listen 80/Listen 10000/' /etc/apache2/ports.conf \
