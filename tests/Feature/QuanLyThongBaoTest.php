@@ -61,6 +61,7 @@ class QuanLyThongBaoTest extends TestCase
         ]);
 
         $this->managerAccount = TaiKhoan::forceCreate([
+            'ma_tai_khoan' => 'TK_QL01',
             'ten_dang_nhap' => 'admin_ktx',
             'mat_khau'      => Hash::make('123456'),
             'nguoi_dung_id' => $this->manager->id,
