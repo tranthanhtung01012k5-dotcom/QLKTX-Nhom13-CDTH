@@ -20,11 +20,21 @@ class QuanLyThongBaoTest extends TestCase
     {
         parent::setUp();
 
+        Schema::dropIfExists('notifications');
         Schema::dropIfExists('thong_bao');
         Schema::dropIfExists('phong');
         Schema::dropIfExists('toa_nha');
         Schema::dropIfExists('quan_ly');
         Schema::dropIfExists('tai_khoan');
+
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
 
         Schema::create('tai_khoan', function (Blueprint $table) {
             $table->id();
