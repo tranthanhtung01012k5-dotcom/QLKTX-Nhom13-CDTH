@@ -21,6 +21,7 @@ class QuanLyThongBaoTest extends TestCase
         parent::setUp();
 
         Schema::dropIfExists('thong_bao');
+        Schema::dropIfExists('phong');
         Schema::dropIfExists('toa_nha');
         Schema::dropIfExists('quan_ly');
         Schema::dropIfExists('tai_khoan');
@@ -48,6 +49,14 @@ class QuanLyThongBaoTest extends TestCase
             $table->id();
             $table->string('ma_toa')->unique();
             $table->string('ten_toa');
+            $table->timestamps();
+        });
+
+        Schema::create('phong', function (Blueprint $table) {
+            $table->id();
+            $table->string('ma_phong')->unique();
+            $table->string('ten_phong');
+            $table->unsignedBigInteger('tang_id')->nullable();
             $table->timestamps();
         });
 
