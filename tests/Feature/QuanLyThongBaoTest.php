@@ -20,9 +20,21 @@ class QuanLyThongBaoTest extends TestCase
     {
         parent::setUp();
 
+        Schema::dropIfExists('notifications');
         Schema::dropIfExists('thong_bao');
+        Schema::dropIfExists('phong');
+        Schema::dropIfExists('toa_nha');
         Schema::dropIfExists('quan_ly');
         Schema::dropIfExists('tai_khoan');
+
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
 
         Schema::create('tai_khoan', function (Blueprint $table) {
             $table->id();
@@ -40,6 +52,21 @@ class QuanLyThongBaoTest extends TestCase
             $table->id();
             $table->string('ma_quan_ly')->unique();
             $table->string('ho_ten');
+            $table->timestamps();
+        });
+
+        Schema::create('toa_nha', function (Blueprint $table) {
+            $table->id();
+            $table->string('ma_toa')->unique();
+            $table->string('ten_toa');
+            $table->timestamps();
+        });
+
+        Schema::create('phong', function (Blueprint $table) {
+            $table->id();
+            $table->string('ma_phong')->unique();
+            $table->string('ten_phong');
+            $table->unsignedBigInteger('tang_id')->nullable();
             $table->timestamps();
         });
 
@@ -61,6 +88,7 @@ class QuanLyThongBaoTest extends TestCase
         ]);
 
         $this->managerAccount = TaiKhoan::forceCreate([
+            'ma_tai_khoan' => 'TK_QL01',
             'ten_dang_nhap' => 'admin_ktx',
             'mat_khau'      => Hash::make('123456'),
             'nguoi_dung_id' => $this->manager->id,

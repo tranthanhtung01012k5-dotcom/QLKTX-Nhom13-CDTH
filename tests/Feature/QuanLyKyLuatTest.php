@@ -74,6 +74,7 @@ class QuanLyKyLuatTest extends TestCase
             $table->decimal('muc_phat', 12, 2)->default(0);
             $table->string('minh_chung')->nullable();
             $table->string('trang_thai')->default('Da ghi nhan');
+            $table->text('ly_do_huy')->nullable();
             $table->unsignedBigInteger('sinh_vien_id')->nullable();
             $table->unsignedBigInteger('quan_ly_id')->nullable();
             $table->timestamps();
@@ -85,6 +86,7 @@ class QuanLyKyLuatTest extends TestCase
         ]);
 
         $this->managerAccount = TaiKhoan::forceCreate([
+            'ma_tai_khoan' => 'TK_QL01',
             'ten_dang_nhap' => 'admin_ktx',
             'mat_khau'      => Hash::make('123456'),
             'nguoi_dung_id' => $this->manager->id,
