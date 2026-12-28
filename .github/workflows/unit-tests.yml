@@ -1,0 +1,34 @@
+name: CI - Unit & Feature Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP with PCOV coverage
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite, sqlite3, xml, curl, zip
+          coverage: pcov
+
+      - name: Prepare environment
+        run: cp -n .env.example .env || true
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Generate application key
+        run: php artisan key:generate --no-interaction
+
+      - name: Run full test suite with coverage
+        run: php artisan test --coverage --min=0
