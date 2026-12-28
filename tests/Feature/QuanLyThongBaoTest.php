@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\QuanLy;
 use App\Models\TaiKhoan;
 use App\Models\ThongBao;
+use App\Models\ToaNha;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -16,13 +17,17 @@ class QuanLyThongBaoTest extends TestCase
 
     private QuanLy $manager;
 
+    private ToaNha $building;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Schema::dropIfExists('notifications');
         Schema::dropIfExists('thong_bao');
+        Schema::dropIfExists('sinh_vien');
         Schema::dropIfExists('phong');
+        Schema::dropIfExists('tang');
         Schema::dropIfExists('toa_nha');
         Schema::dropIfExists('quan_ly');
         Schema::dropIfExists('tai_khoan');
@@ -46,6 +51,7 @@ class QuanLyThongBaoTest extends TestCase
             $table->unsignedTinyInteger('trang_thai')->default(1);
             $table->rememberToken();
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('quan_ly', function (Blueprint $table) {
@@ -62,12 +68,37 @@ class QuanLyThongBaoTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('tang', function (Blueprint $table) {
+            $table->id();
+            $table->string('ma_tang')->unique();
+            $table->string('ten_tang');
+            $table->unsignedBigInteger('toa_nha_id')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('phong', function (Blueprint $table) {
             $table->id();
             $table->string('ma_phong')->unique();
             $table->string('ten_phong');
+            $table->string('loai_phong')->nullable();
+            $table->text('mo_ta')->nullable();
+            $table->unsignedInteger('suc_chua')->default(4);
+            $table->unsignedInteger('so_nguoi_hien_tai')->default(0);
+            $table->decimal('gia_phong', 12, 2)->default(0);
+            $table->string('trang_thai')->default('Trong');
+            $table->unsignedBigInteger('truong_phong_id')->nullable();
             $table->unsignedBigInteger('tang_id')->nullable();
+            $table->unsignedBigInteger('loai_phong_id')->nullable();
             $table->timestamps();
+        });
+
+        Schema::create('sinh_vien', function (Blueprint $table) {
+            $table->id();
+            $table->string('ma_sinh_vien')->unique();
+            $table->string('ho_va_ten');
+            $table->unsignedBigInteger('phong_id')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('thong_bao', function (Blueprint $table) {
@@ -76,6 +107,9 @@ class QuanLyThongBaoTest extends TestCase
             $table->string('tieu_de');
             $table->text('noi_dung');
             $table->string('doi_tuong_nhan')->nullable();
+            $table->unsignedBigInteger('toa_nha_id')->nullable();
+            $table->unsignedBigInteger('phong_id')->nullable();
+            $table->unsignedBigInteger('sinh_vien_id')->nullable();
             $table->dateTime('ngay_tao')->nullable();
             $table->string('trang_thai')->default('Hien thi');
             $table->unsignedBigInteger('quan_ly_id')->nullable();
@@ -84,16 +118,21 @@ class QuanLyThongBaoTest extends TestCase
 
         $this->manager = QuanLy::forceCreate([
             'ma_quan_ly' => 'QL001',
-            'ho_ten'     => 'Trần Minh Quân',
+            'ho_ten' => 'Trần Minh Quân',
         ]);
 
         $this->managerAccount = TaiKhoan::forceCreate([
             'ma_tai_khoan' => 'TK_QL01',
             'ten_dang_nhap' => 'admin_ktx',
-            'mat_khau'      => Hash::make('123456'),
+            'mat_khau' => Hash::make('123456'),
             'nguoi_dung_id' => $this->manager->id,
-            'vai_tro'       => 1,
-            'trang_thai'    => 1,
+            'vai_tro' => 1,
+            'trang_thai' => 1,
+        ]);
+
+        $this->building = ToaNha::create([
+            'ma_toa' => 'TN_A',
+            'ten_toa' => 'Tòa A',
         ]);
     }
 
@@ -106,23 +145,23 @@ class QuanLyThongBaoTest extends TestCase
     public function test_manager_can_list_search_filter_and_sort_notices(): void
     {
         ThongBao::create([
-            'ma_thong_bao'   => 'TB001',
-            'tieu_de'        => 'Lịch bảo trì điện tòa A',
-            'noi_dung'       => 'Cúp điện bảo trì từ 8h đến 11h.',
+            'ma_thong_bao' => 'TB001',
+            'tieu_de' => 'Lịch bảo trì điện tòa A',
+            'noi_dung' => 'Cúp điện bảo trì từ 8h đến 11h.',
             'doi_tuong_nhan' => 'Theo toa nha',
-            'ngay_tao'       => '2026-10-28 00:00:00',
-            'trang_thai'     => 'Hien thi',
-            'quan_ly_id'     => $this->manager->id,
+            'ngay_tao' => '2026-10-28 00:00:00',
+            'trang_thai' => 'Hien thi',
+            'quan_ly_id' => $this->manager->id,
         ]);
 
         ThongBao::create([
-            'ma_thong_bao'   => 'TB002',
-            'tieu_de'        => 'Quy định mới về giờ giới nghiêm',
-            'noi_dung'       => 'Áp dụng từ tháng 11.',
+            'ma_thong_bao' => 'TB002',
+            'tieu_de' => 'Quy định mới về giờ giới nghiêm',
+            'noi_dung' => 'Áp dụng từ tháng 11.',
             'doi_tuong_nhan' => 'Sinh vien',
-            'ngay_tao'       => '2026-11-01 00:00:00',
-            'trang_thai'     => 'An',
-            'quan_ly_id'     => $this->manager->id,
+            'ngay_tao' => '2026-11-01 00:00:00',
+            'trang_thai' => 'An',
+            'quan_ly_id' => $this->manager->id,
         ]);
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
@@ -167,10 +206,10 @@ class QuanLyThongBaoTest extends TestCase
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
             ->post(route('quanly.notices.store'), [
-                'tieu_de'        => 'Quy định mới về giờ giới nghiêm',
+                'tieu_de' => 'Quy định mới về giờ giới nghiêm',
                 'doi_tuong_nhan' => 'Sinh vien',
-                'ngay_tao'       => '2026-11-01',
-                'trang_thai'     => 'An',
+                'ngay_tao' => '2026-11-01',
+                'trang_thai' => 'An',
             ])
             ->assertRedirect(route('quanly.notices.index'));
 
@@ -187,7 +226,7 @@ class QuanLyThongBaoTest extends TestCase
         $this->actingAs($this->managerAccount, 'tai_khoan')
             ->get(route('quanly.notices.edit', $notice))
             ->assertOk()
-            ->assertSee('Sửa thông báo ' . $notice->ma_thong_bao);
+            ->assertSee('Sửa thông báo '.$notice->ma_thong_bao);
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
             ->patch(route('quanly.notices.send', $notice))
@@ -198,11 +237,12 @@ class QuanLyThongBaoTest extends TestCase
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
             ->put(route('quanly.notices.update', $notice), [
-                'tieu_de'        => 'Lịch bảo trì điện tòa A',
+                'tieu_de' => 'Lịch bảo trì điện tòa A',
                 'doi_tuong_nhan' => 'Theo toa nha',
-                'ngay_tao'       => '2026-10-28',
-                'trang_thai'     => 'Hien thi',
-                'noi_dung'       => 'Chi tiết lịch bảo trì hệ thống điện.',
+                'toa_nha_id' => $this->building->id,
+                'ngay_tao' => '2026-10-28',
+                'trang_thai' => 'Hien thi',
+                'noi_dung' => 'Chi tiết lịch bảo trì hệ thống điện.',
             ])
             ->assertRedirect(route('quanly.notices.index'));
 
@@ -221,12 +261,12 @@ class QuanLyThongBaoTest extends TestCase
     public function test_manager_can_update_notice_status_inline_via_json(): void
     {
         $notice = ThongBao::create([
-            'ma_thong_bao'   => 'TB010',
-            'tieu_de'        => 'Thông báo nháp',
-            'noi_dung'       => 'Nội dung nháp',
+            'ma_thong_bao' => 'TB010',
+            'tieu_de' => 'Thông báo nháp',
+            'noi_dung' => 'Nội dung nháp',
             'doi_tuong_nhan' => 'Sinh vien',
-            'ngay_tao'       => '2026-11-01 00:00:00',
-            'trang_thai'     => 'An',
+            'ngay_tao' => '2026-11-01 00:00:00',
+            'trang_thai' => 'An',
         ]);
 
         $this->actingAs($this->managerAccount, 'tai_khoan')
@@ -235,10 +275,10 @@ class QuanLyThongBaoTest extends TestCase
             ])
             ->assertOk()
             ->assertJson([
-                'ok'         => true,
+                'ok' => true,
                 'trang_thai' => 'Hien thi',
-                'css'        => 'ok',
-                'la_nhap'    => false,
+                'css' => 'ok',
+                'la_nhap' => false,
             ]);
 
         $notice->refresh();
